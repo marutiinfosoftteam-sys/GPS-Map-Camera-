@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.GpsMapCamera" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Shown while the app starts; MainActivity switches to the plain colour right away. -->
+        <item name="android:windowBackground">@drawable/launch_window</item>
+    </style>
+</resources>

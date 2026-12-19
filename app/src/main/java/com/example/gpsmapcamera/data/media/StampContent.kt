@@ -1,0 +1,185 @@
+package com.example.gpsmapcamera.data.media
+
+import com.example.gpsmapcamera.data.location.MapImage
+import com.example.gpsmapcamera.data.location.PlusCodeUtil
+import com.example.gpsmapcamera.data.model.CompassPositionOption
+import com.example.gpsmapcamera.data.model.DEFAULT_DATE_TIME_PATTERN
+import com.example.gpsmapcamera.data.model.LocationData
+import com.example.gpsmapcamera.data.model.SensorData
+import com.example.gpsmapcamera.data.model.StampBranding
+import com.example.gpsmapcamera.data.model.StampTemplateConfig
+import com.example.gpsmapcamera.data.model.TemplateStyleType
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Everything needed to draw one stamp, captured at a single moment. */
+data class StampContent(
+    val location: LocationData,
+    val sensors: SensorData,
+    val template: StampTemplateConfig,
+    val note: String,
+    val branding: StampBranding = StampBranding(),
+    val timestampMs: Long = System.currentTimeMillis(),
+    val showAppBadge: Boolean = template.showAppBadge,
+    val cameraIndicator: String? = null,
+    val mapImage: MapImage? = null
+)
+
+/**
+ * One layout for every template, shared by the camera preview and the saved picture. Everything sits
+ * inside a single box: a line with the status tag and the app badge, and below it the map (or compass),
+ * the text and the QR code side by side. Sizes are in dp for a picture 411 dp wide.
+ */
+object StampLayout {
+    const val DESIGN_WIDTH = 411f
+    const val CORNER = 10f
+    const val PADDING_H = 9f
+    const val PADDING_V = 8f
+    const val GAP = 9f
+    const val HEADER_HEIGHT = 14f
+    const val HEADER_GAP = 5f
+    const val HEADER_TEXT = 8f
+    const val TAG_PADDING = 6f
+    const val TAG_CORNER = 4f
+    const val BADGE_LOGO = 11f
+    const val STRIPE = 4f
+    const val PICTURE_CORNER = 6f
+    const val COMPANY_LOGO = 30f
+    const val COMPASS_LABEL = 7.5f
+    const val COMPASS_LABEL_HEIGHT = 12f
+    const val TITLE_TEXT = 14f
+    const val COMPANY_TEXT = 12f
+    const val BODY_TEXT = 10.75f
+    const val CLOCK_TEXT = 22f
+    const val CLOCK_DATE_TEXT = 12f
+    const val CLOCK_HEIGHT = 32f
+
+    /** Text next to two pictures gets less room. */
+    const val NARROW_TEXT_FACTOR = 1f
+    private const val PICTURE = 98f
+    private const val PICTURE_IN_PAIR_MAX = 76f
+
+    /** Map, QR code and compass always have the same size, so their edges line up. */
+    fun pictureSize(template: StampTemplateConfig, pair: Boolean): Float {
+        val size = PICTURE * template.mapScalePercent.coerceIn(50, 120) / 100f
+        return if (pair) size.coerceAtMost(PICTURE_IN_PAIR_MAX) else size
+    }
+}
+
+enum class StampPicture { MAP, QR_CODE, COMPASS }
+
+/** Pictures to the left and to the right of the text. */
+data class StampPictures(val left: StampPicture?, val right: StampPicture?) {
+    val isPair: Boolean get() = left != null && right != null
+}
+
+fun stampPictures(template: StampTemplateConfig, location: LocationData): StampPictures {
+    val map = StampPicture.MAP.takeIf { template.showMapThumbnail }
+    return when (template.styleType) {
+        TemplateStyleType.SCAN_LOCATION -> StampPictures(map, StampPicture.QR_CODE.takeIf { location.hasCoordinates })
+        TemplateStyleType.NAVIGATION_COMPASS -> {
+            val compass = StampPicture.COMPASS.takeIf { template.showCompass }
+            if (template.compassPosition == CompassPositionOption.LEFT) StampPictures(compass, map) else StampPictures(map, compass)
+        }
+        else -> StampPictures(map, null)
+    }
+}
+
+/** Coloured tag of reporting-style templates, e.g. "Check In"; null for all others. */
+val StampTemplateConfig.statusTag: String?
+    get() = statusLabel.takeIf { styleType == TemplateStyleType.REPORTING && it.isNotBlank() }
+
+enum class StampRowStyle { COMPANY, TITLE, BODY, NUMBER, META }
+
+data class StampRow(val text: String, val style: StampRowStyle, val singleLine: Boolean = true) {
+    /** Many measurements wrap onto a second line, the address onto a third, instead of being cut off. */
+    val maxLines: Int get() = when {
+        singleLine && style != StampRowStyle.META -> 1
+        // The full address may use a third line instead of shrinking.
+        style == StampRowStyle.BODY -> 3
+        else -> 2
+    }
+}
+
+/**
+ * Text rows of a stamp in display order. The camera preview, saved photos and videos all use this
+ * list, so what is shown on screen is exactly what gets saved.
+ */
+fun buildStampRows(
+    location: LocationData,
+    sensors: SensorData,
+    template: StampTemplateConfig,
+    note: String,
+    branding: StampBranding,
+    timestampMs: Long
+): List<StampRow> = buildList {
+    fun row(text: String, style: StampRowStyle = StampRowStyle.BODY, singleLine: Boolean = true) =
+        add(StampRow(text, style, singleLine))
+
+    if (template.showCompanyName && branding.companyName.isNotBlank()) {
+        row(branding.companyName, StampRowStyle.COMPANY)
+    }
+    if (template.showShortAddress) {
+        val flag = if (template.showCountryFlag) " ${location.flagEmoji}" else ""
+        row(location.headerTitle + flag, StampRowStyle.TITLE)
+    }
+    if (template.showFullAddress && location.fullAddress.isNotBlank()) {
+        row(location.fullAddress, singleLine = false)
+    }
+    if (template.showLatLong) row(location.formattedCoordinates(template.coordinateFormat))
+    if (template.showPlusCode && location.hasCoordinates) {
+        row("Plus Code : ${PlusCodeUtil.encode(location.latitude, location.longitude)}")
+    }
+    if (template.showDateTime && !template.usesLargeClock) {
+        row(StampRenderer.formatStampDate(timestampMs, template.dateTimePattern, template.showTimeZone))
+    }
+    if (template.showProjectName && branding.projectName.isNotBlank()) row("Project : ${branding.projectName}")
+    if (template.showSiteNotes && branding.siteNotes.isNotBlank()) row("Site Notes : ${branding.siteNotes}")
+    if (template.showNote && note.isNotBlank()) row("Note : $note")
+    if (template.showPersonName && template.personName.isNotBlank()) row("Name : ${template.personName}")
+    if (template.showContactNumber && template.contactNumber.isNotBlank()) row("Contact : ${template.contactNumber}")
+    if (template.showNumbering) row("No : ${template.sequenceNumber}", StampRowStyle.NUMBER)
+    if (template.showAzimuthBearing) {
+        row(String.format(Locale.US, "Azimuth/Bearing : %.2f°", sensors.azimuthDegrees))
+    }
+    val isCompassLayout = template.styleType == TemplateStyleType.NAVIGATION_COMPASS
+    if (template.showOrientationLabel && !(isCompassLayout && template.showCompass)) row(sensors.orientationLabel)
+
+    // The app has no weather, air quality or microphone level source, so those show "-" instead of
+    // printing a made-up zero on a proof photo.
+    val telemetry = buildList {
+        if (template.showAltitude) add("⛰ ${location.altitudeText}")
+        if (template.showMagneticField) add(String.format(Locale.US, "🧲 %.2f µT", sensors.magneticFieldMicroTesla))
+        if (template.showWeather) add("- ° C")
+        if (template.showWind) add("- km/h")
+        if (template.showHumidity) add("- %")
+        if (template.showPressure) add(sensors.pressureText)
+        if (template.showAccuracy) add(location.accuracyText)
+        if (template.showSoundLevel) add("- dB")
+        if (template.showAqi) add("AQI -")
+        if (template.showCompass && !isCompassLayout) {
+            add("${sensors.azimuthDegrees.toInt()}° ${sensors.cardinalDirection}")
+        }
+    }
+    if (telemetry.isNotEmpty()) row(telemetry.joinToString("   "), StampRowStyle.META)
+}
+
+/** Time, date and weekday of the large clock. */
+fun stampClockTexts(timestampMs: Long): Triple<String, String, String> {
+    val locale = Locale.getDefault()
+    val moment = Date(timestampMs)
+    return Triple(
+        SimpleDateFormat("hh:mm a", locale).format(moment).uppercase(locale),
+        SimpleDateFormat("dd MMMM yyyy", locale).format(moment),
+        SimpleDateFormat("EEEE", locale).format(moment)
+    )
+}
+
+/** DateTime-style templates show a large clock, unless the user picked their own date format. */
+val StampTemplateConfig.usesLargeClock: Boolean
+    get() = styleType == TemplateStyleType.DATETIME && dateTimePattern == DEFAULT_DATE_TIME_PATTERN
+
+/** The template's own logo, or the company logo shared by all templates. */
+fun StampTemplateConfig.logoUri(branding: StampBranding): String? =
+    if (!showLogo) null else customLogoUri?.ifBlank { null } ?: branding.logoUri
