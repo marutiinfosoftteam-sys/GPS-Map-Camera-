@@ -229,11 +229,10 @@ class GpsCameraDomainTest {
 
     @Test
     fun testConstructionStampShowsProjectDetails() {
-        val text = rows(site, "construction_site_template", StampBranding("Maruti", null, "Tower A", "Slab 3 done"))
-        assertEquals("Maruti", text.first())
+        val text = rows(site, "safety_check_template", StampBranding("Maruti", null, "Tower A", "Slab 3 done"))
         assertTrue(text.contains("Project : Tower A"))
         assertTrue(text.contains("Site Notes : Slab 3 done"))
-        assertTrue(rows(site, "construction_site_template").none { it.startsWith("Project") })
+        assertTrue(rows(site, "safety_check_template").none { it.startsWith("Project") })
         assertTrue(rows(site, "road_work_template").any { it.contains("±5.0 m") && it.contains("61 m") })
     }
 

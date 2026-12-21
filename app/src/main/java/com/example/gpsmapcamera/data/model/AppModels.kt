@@ -436,8 +436,249 @@ data class StampBranding(
     val companyName: String = "",
     val logoUri: String? = null,
     val projectName: String = "",
-    val siteNotes: String = ""
+    val siteNotes: String = "",
+    /** Project Details of the Construction Site Progress template (only that template prints them). */
+    val progress: ConstructionProgress = ConstructionProgress(),
+    /** Details of the Site Inspection & Defect template (only that template prints them). */
+    val inspection: SiteInspection = SiteInspection(),
+    /** Details of the Field Work & Job Completion template (only that template prints them). */
+    val fieldWork: FieldWorkJob = FieldWorkJob(),
+    /** Details of the Material Delivery Proof template (only that template prints them). */
+    val delivery: MaterialDelivery = MaterialDelivery()
 )
+
+/** Site Inspection & Defect template. */
+const val SITE_INSPECTION_DEFECT_TEMPLATE_ID = "site_inspection_defect_template"
+
+val InspectionTypes: List<String> = listOf(
+    "General Site Inspection",
+    "Quality Inspection",
+    "Safety Inspection",
+    "Structural Inspection",
+    "Electrical Inspection",
+    "Plumbing Inspection",
+    "Waterproofing Inspection",
+    "Fire Safety Inspection",
+    "Material Inspection",
+    "Defect Inspection",
+    "Final Handover Inspection",
+    "Other"
+)
+
+val DefectTypes: List<String> = listOf(
+    "Wall Crack",
+    "Water Leakage",
+    "Dampness",
+    "Surface Damage",
+    "Poor Finishing",
+    "Electrical Fault",
+    "Plumbing Fault",
+    "Unsafe Condition",
+    "Material Defect",
+    "Incomplete Work",
+    "Other"
+)
+
+enum class InspectionResult(val label: String, val colorHex: Long) {
+    PASSED("Passed", 0xFF16A34A),
+    FAILED("Failed", 0xFFDC2626),
+    PENDING("Pending", 0xFFD97706),
+    REINSPECTION("Re-inspection Required", 0xFFEA580C)
+}
+
+enum class PriorityLevel(val label: String, val colorHex: Long) {
+    LOW("Low", 0xFF4ADE80),
+    MEDIUM("Medium", 0xFFFBBF24),
+    HIGH("High", 0xFFF87171),
+    CRITICAL("Critical", 0xFFFF4D4D)
+}
+
+/** Details of the Site Inspection & Defect template, saved with the camera settings. */
+data class SiteInspection(
+    val siteName: String = "",
+    val inspectionType: String = "",
+    val floorArea: String = "",
+    val result: InspectionResult? = null,
+    val defectType: String = "",
+    val priority: PriorityLevel? = null,
+    val inspectorName: String = ""
+) {
+    /** Project / Site Name, Inspection Type, Inspection Result and Issue / Defect Type are required. */
+    val isComplete: Boolean
+        get() = siteName.isNotBlank() && inspectionType.isNotBlank() && result != null && defectType.isNotBlank()
+    val hasAnyDetail: Boolean
+        get() = siteName.isNotBlank() || inspectionType.isNotBlank() || floorArea.isNotBlank() || result != null ||
+            defectType.isNotBlank() || priority != null || inspectorName.isNotBlank()
+}
+
+/** Field Work & Job Completion template. */
+const val FIELD_WORK_JOB_TEMPLATE_ID = "field_work_job_template"
+
+val ServiceTypes: List<String> = listOf(
+    "Site Visit",
+    "Installation",
+    "Maintenance",
+    "Repair",
+    "Electrical Service",
+    "Plumbing Service",
+    "HVAC / AC Service",
+    "Telecom Service",
+    "Internet / Network Service",
+    "Solar Installation",
+    "Equipment Service",
+    "Cleaning Service",
+    "Delivery Service",
+    "Survey / Field Visit",
+    "Other"
+)
+
+enum class JobStatus(val label: String, val colorHex: Long) {
+    PENDING("Pending", 0xFFFBBF24),
+    IN_PROGRESS("In Progress", 0xFF60A5FA),
+    COMPLETED("Completed", 0xFF4ADE80),
+    ON_HOLD("On Hold", 0xFFCBD5E1),
+    REVISIT("Revisit Required", 0xFFFB923C),
+    CANCELLED("Cancelled", 0xFFF87171)
+}
+
+/** Details of the Field Work & Job Completion template, saved with the camera settings. */
+data class FieldWorkJob(
+    val customerName: String = "",
+    val serviceType: String = "",
+    val jobId: String = "",
+    val technicianName: String = "",
+    val status: JobStatus? = null,
+    val workNotes: String = ""
+) {
+    /** Customer / Job Name, Service Type and Job Status are required. */
+    val isComplete: Boolean get() = customerName.isNotBlank() && serviceType.isNotBlank() && status != null
+    val hasAnyDetail: Boolean
+        get() = customerName.isNotBlank() || serviceType.isNotBlank() || jobId.isNotBlank() ||
+            technicianName.isNotBlank() || status != null || workNotes.isNotBlank()
+}
+
+/** Material Delivery Proof template (replaces the old Delivery Proof template). */
+const val MATERIAL_DELIVERY_PROOF_TEMPLATE_ID = "material_delivery_proof_template"
+
+val MaterialTypes: List<String> = listOf(
+    "Cement",
+    "Sand",
+    "Aggregate",
+    "Bricks",
+    "Concrete Blocks",
+    "Steel / TMT Bars",
+    "Ready Mix Concrete",
+    "Tiles",
+    "Marble / Granite",
+    "Paint",
+    "Electrical Materials",
+    "Plumbing Materials",
+    "Timber / Plywood",
+    "Hardware",
+    "Construction Equipment",
+    "Other"
+)
+
+val DeliveryUnits: List<String> = listOf(
+    "Bags",
+    "Pieces",
+    "Kg",
+    "Metric Tons",
+    "Cubic Meter",
+    "Cubic Feet",
+    "Square Meter",
+    "Square Feet",
+    "Meter",
+    "Liter",
+    "Boxes",
+    "Bundles",
+    "Truckloads",
+    "Other"
+)
+
+enum class DeliveryStatus(val label: String, val colorHex: Long) {
+    RECEIVED("Received", 0xFF4ADE80),
+    PARTIALLY_RECEIVED("Partially Received", 0xFFFBBF24),
+    PENDING("Pending", 0xFF60A5FA),
+    REJECTED("Rejected", 0xFFF87171),
+    RETURNED("Returned", 0xFFFB923C)
+}
+
+/** Longest quantity text, e.g. "1250.5". */
+const val DELIVERY_QUANTITY_MAX_LENGTH = 10
+
+/** Details of the Material Delivery Proof template, saved with the camera settings. */
+data class MaterialDelivery(
+    val projectName: String = "",
+    val materialType: String = "",
+    val quantity: String = "",
+    val unit: String = "",
+    val supplierName: String = "",
+    val vehicleNumber: String = "",
+    val invoiceNumber: String = "",
+    val status: DeliveryStatus? = null
+) {
+    /** Project / Site Name, Material Type, Quantity, Unit and Delivery Status are required. */
+    val isComplete: Boolean
+        get() = projectName.isNotBlank() && materialType.isNotBlank() && quantity.isNotBlank() && unit.isNotBlank() && status != null
+    val hasAnyDetail: Boolean
+        get() = projectName.isNotBlank() || materialType.isNotBlank() || quantity.isNotBlank() || unit.isNotBlank() ||
+            supplierName.isNotBlank() || vehicleNumber.isNotBlank() || invoiceNumber.isNotBlank() || status != null
+}
+
+/** Templates that open their own details screen when picked. */
+val WORK_TEMPLATE_IDS: Set<String> = setOf(
+    CONSTRUCTION_PROGRESS_TEMPLATE_ID,
+    SITE_INSPECTION_DEFECT_TEMPLATE_ID,
+    FIELD_WORK_JOB_TEMPLATE_ID,
+    MATERIAL_DELIVERY_PROOF_TEMPLATE_ID
+)
+
+/** Longest Remarks / Work Notes text. */
+const val WORK_NOTES_MAX_LENGTH = 250
+
+/** Template that asks for Project Details before use and prints them on the stamp. */
+const val CONSTRUCTION_PROGRESS_TEMPLATE_ID = "construction_progress_template"
+
+/** Work types offered by the Construction Site Progress template. */
+val ConstructionWorkTypes: List<String> = listOf(
+    "Site Preparation",
+    "Excavation Work",
+    "Foundation Work",
+    "Reinforcement Work",
+    "Formwork / Shuttering",
+    "Concrete Work",
+    "Brickwork / Blockwork",
+    "Plastering Work",
+    "Flooring Work",
+    "Waterproofing Work",
+    "Electrical Work",
+    "Plumbing Work",
+    "Painting Work",
+    "Roofing Work",
+    "Finishing Work",
+    "Other"
+)
+
+enum class WorkStatus(val label: String, val dotHex: Long) {
+    NOT_STARTED("Not Started", 0xFF9CA3AF),
+    IN_PROGRESS("In Progress", 0xFFF59E0B),
+    ON_HOLD("On Hold", 0xFFEF4444),
+    COMPLETED("Completed", 0xFF22C55E)
+}
+
+/** Project Details of the Construction Site Progress template, saved with the camera settings. */
+data class ConstructionProgress(
+    val projectName: String = "",
+    val workType: String = "",
+    val floorArea: String = "",
+    val workStatus: WorkStatus = WorkStatus.NOT_STARTED,
+    val progressPercent: Int = 0
+) {
+    /** Project Name and Work Type are required. */
+    val isComplete: Boolean get() = projectName.isNotBlank() && workType.isNotBlank()
+    val hasAnyDetail: Boolean get() = projectName.isNotBlank() || workType.isNotBlank() || floorArea.isNotBlank()
+}
 
 const val DEFAULT_DATE_TIME_PATTERN = "EEEE, dd/MM/yyyy hh:mm a"
 
@@ -536,40 +777,27 @@ val PresetTemplates: List<StampTemplateConfig> = listOf(
 
     // Construction and field work
     StampTemplateConfig(
-        templateId = "construction_site_template",
-        name = "Construction Site Template",
-        styleType = TemplateStyleType.REPORTING,
-        statusLabel = "Construction",
-        accentHex = 0xFFF97316L,
-        showAccentStripe = true,
-        showCompanyName = true,
-        showProjectName = true,
-        showSiteNotes = true,
-        showNote = false
-    ),
-    StampTemplateConfig(
-        templateId = "site_inspection_template",
-        name = "Site Inspection Template",
-        styleType = TemplateStyleType.REPORTING,
-        statusLabel = "Inspection",
-        accentHex = 0xFF2563EBL,
-        showAccentStripe = true,
-        showProjectName = true,
-        showSiteNotes = true,
-        showAccuracy = true,
-        showNote = false
-    ),
-    StampTemplateConfig(
-        templateId = "work_progress_template",
-        name = "Work Progress Template",
-        styleType = TemplateStyleType.REPORTING,
-        statusLabel = "Progress",
-        accentHex = 0xFF16A34AL,
-        showAccentStripe = true,
+        templateId = CONSTRUCTION_PROGRESS_TEMPLATE_ID,
+        name = "Construction Site Progress Template",
+        isNew = true,
+        styleType = TemplateStyleType.ADVANCE,
         mapType = MapStyleType.NORMAL,
-        showProjectName = true,
-        showSiteNotes = true,
-        showNumbering = true,
+        showNote = false
+    ),
+    StampTemplateConfig(
+        templateId = SITE_INSPECTION_DEFECT_TEMPLATE_ID,
+        name = "Site Inspection & Defect Template",
+        isNew = true,
+        styleType = TemplateStyleType.ADVANCE,
+        mapType = MapStyleType.NORMAL,
+        showNote = false
+    ),
+    StampTemplateConfig(
+        templateId = FIELD_WORK_JOB_TEMPLATE_ID,
+        name = "Field Work & Job Completion Template",
+        isNew = true,
+        styleType = TemplateStyleType.ADVANCE,
+        mapType = MapStyleType.NORMAL,
         showNote = false
     ),
     StampTemplateConfig(
@@ -685,18 +913,12 @@ val PresetTemplates: List<StampTemplateConfig> = listOf(
         showProjectName = true
     ),
     StampTemplateConfig(
-        templateId = "delivery_proof_template",
-        name = "Delivery Proof Template",
-        styleType = TemplateStyleType.SCAN_LOCATION,
-        accentHex = 0xFFEA580CL,
-        showAccentStripe = true,
+        templateId = MATERIAL_DELIVERY_PROOF_TEMPLATE_ID,
+        name = "Material Delivery Proof Template",
+        isNew = true,
+        styleType = TemplateStyleType.ADVANCE,
         mapType = MapStyleType.NORMAL,
-        showMapThumbnail = false,
-        showCompanyName = true,
-        showPersonName = true,
-        personName = "",
-        showNumbering = true,
-        showTimeZone = false
+        showNote = false
     ),
 
     // Simple layouts
@@ -794,10 +1016,14 @@ data class CameraSettingsState(
     val companyName: String = "",
     val companyLogoUri: String? = null,
     val projectName: String = "",
-    val siteNotes: String = ""
+    val siteNotes: String = "",
+    val constructionProgress: ConstructionProgress = ConstructionProgress(),
+    val siteInspection: SiteInspection = SiteInspection(),
+    val fieldWorkJob: FieldWorkJob = FieldWorkJob(),
+    val materialDelivery: MaterialDelivery = MaterialDelivery()
 ) {
     val branding: StampBranding
-        get() = StampBranding(companyName, companyLogoUri, projectName, siteNotes)
+        get() = StampBranding(companyName, companyLogoUri, projectName, siteNotes, constructionProgress, siteInspection, fieldWorkJob, materialDelivery)
 }
 
 data class CapturedMediaItem(

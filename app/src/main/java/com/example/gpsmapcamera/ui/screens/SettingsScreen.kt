@@ -106,8 +106,8 @@ import kotlinx.coroutines.launch
 
 /** The pages that open from Settings, instead of popups, like the reference app. */
 private enum class SettingsPage {
-    THEME, PHOTO_QUALITY, VIDEO_QUALITY, VOLUME_ACTION, TAP_ACTION, STAMP_ORIENTATION, EMAIL_PHOTO,
-    HOW_TO_USE, FAQ, TUTORIALS, PRIVACY
+    THEME, PHOTO_QUALITY, VIDEO_QUALITY, VOLUME_ACTION, TAP_ACTION, STAMP_ORIENTATION,
+    HOW_TO_USE, FAQ, PRIVACY
 }
 
 @Composable
@@ -179,13 +179,6 @@ fun SettingsScreen(
             onSelect = { label -> update { it.copy(stampOrientation = StampOrientationOption.entries.first { o -> o.label == label }) } },
             onBack = { page = null }
         )
-        SettingsPage.EMAIL_PHOTO -> SettingsChoicePage(
-            title = "Email Photo",
-            options = listOf("Off", "Prompt After Capture"),
-            selected = settings.emailPhotoDefault,
-            onSelect = { option -> update { it.copy(emailPhotoDefault = option) } },
-            onBack = { page = null }
-        )
         SettingsPage.HOW_TO_USE -> SettingsTextPage(
             title = "How to Use",
             blocks = listOf(
@@ -212,13 +205,6 @@ fun SettingsScreen(
                 tr("How do I make a PDF report?") to tr("Open the REPORTS tab on the camera screen, or Settings > Photo Report. Choose the photos, enter a title and tap Generate & Share PDF Report."),
                 tr("How do I change the file names of new photos?") to tr("Tap File Name on the camera screen and choose the parts of the name, such as date and time, a number or your own text."),
                 tr("Why does the app need the internet?") to tr("The address and the map on the stamp are looked up online. Without a connection the app shows a notice until you are back online.")
-            ),
-            onBack = { page = null }
-        )
-        SettingsPage.TUTORIALS -> SettingsTextPage(
-            title = "Video Tutorials",
-            blocks = listOf(
-                "" to tr("Use the top-left camera toolbar icon for Aspect Ratio, Grid, Timer, Focus, Mirror, Sound, Camera Level, and Video with Voice controls.")
             ),
             onBack = { page = null }
         )
@@ -270,9 +256,6 @@ fun SettingsScreen(
             }
 
             SettingsSection("REPORT AFTER CAPTURE")
-            SettingsRow(SettingsIcons.Email, "Email Photo", subtitle = "Open email with photo attached after capture", value = settings.emailPhotoDefault) {
-                page = SettingsPage.EMAIL_PHOTO
-            }
             SettingsRow(SettingsIcons.Pdf, "Photo Report", subtitle = "Generate PDF from stamped photos", onClick = onOpenPhotoReport)
             SettingsSwitchRow(SettingsIcons.SharePhoto, "Share Photo", subtitle = "Open share options after each capture", checked = settings.quickShareAfterCapture) { v ->
                 update { it.copy(quickShareAfterCapture = v) }
@@ -284,7 +267,6 @@ fun SettingsScreen(
             SettingsSection("HELP & SUPPORT")
             SettingsRow(SettingsIcons.HowTo, "How to Use") { page = SettingsPage.HOW_TO_USE }
             SettingsRow(SettingsIcons.Faq, "FAQ") { page = SettingsPage.FAQ }
-            SettingsRow(SettingsIcons.Tutorials, "Video Tutorials") { page = SettingsPage.TUTORIALS }
 
             SettingsSection("ABOUT")
             SettingsRow(SettingsIcons.Rate, "Rate App") { openStorePage(context) }

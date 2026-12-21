@@ -11,6 +11,10 @@ sealed class Screen(val route: String) {
     object TemplateCustomizer : Screen("template_customizer/{templateId}") {
         fun createRoute(templateId: String) = "template_customizer/$templateId"
     }
+    object ConstructionProgress : Screen("construction_progress")
+    object SiteInspectionDefect : Screen("site_inspection_defect")
+    object FieldWorkJob : Screen("field_work_job")
+    object MaterialDeliveryProof : Screen("material_delivery_proof")
     object EditAddress : Screen("edit_address")
     object AddEditLocation : Screen("add_edit_location") {
         const val EDIT_ROUTE = "add_edit_location/{locationId}"

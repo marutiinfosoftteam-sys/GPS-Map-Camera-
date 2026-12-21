@@ -3,7 +3,6 @@ package com.example.gpsmapcamera.ui.screens
 import com.example.gpsmapcamera.ui.components.AnimatedLogoLoader
 import androidx.lifecycle.Observer
 import android.Manifest
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -731,8 +730,6 @@ fun CameraScreen(
                                         translateUi(language, "Couldn't save the photo. Check storage space and permissions."),
                                         Toast.LENGTH_LONG
                                     ).show()
-                                    screenVisible && settings.emailPhotoDefault != "Off" && !shareImmediately ->
-                                        emailPhoto(context, savedUri, language)
                                     screenVisible && (shareImmediately || settings.quickShareAfterCapture) ->
                                         shareMediaUri(context, savedUri, "image/jpeg")
                                     else -> Toast.makeText(appContext, translateUi(language, "Photo saved"), Toast.LENGTH_SHORT).show()
@@ -2205,34 +2202,4 @@ private fun videoQualitySelectorFor(label: String): QualitySelector {
         else -> Quality.HD
     }
     return QualitySelector.from(quality, FallbackStrategy.lowerQualityOrHigherThan(quality))
-}
-
-private fun emailPhoto(context: Context, uri: Uri, language: String) {
-    // Offer email apps only: whichever apps can open a mailto link.
-    val emails = context.packageManager
-        .queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
-        .map { it.activityInfo.packageName }
-        .distinct()
-        .map { emailApp ->
-            Intent(Intent.ACTION_SEND).apply {
-                type = "image/jpeg"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "GPS Map Camera photo")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData = ClipData.newRawUri(null, uri)
-                setPackage(emailApp)
-            }
-        }
-    runCatching {
-        if (emails.size == 1) {
-            context.startActivity(emails.first())
-        } else {
-            context.startActivity(
-                Intent.createChooser(emails.first(), "Email photo")
-                    .putExtra(Intent.EXTRA_INITIAL_INTENTS, emails.drop(1).toTypedArray())
-            )
-        }
-    }.onFailure {
-        Toast.makeText(context, translateUi(language, "No email app found"), Toast.LENGTH_SHORT).show()
-    }
 }

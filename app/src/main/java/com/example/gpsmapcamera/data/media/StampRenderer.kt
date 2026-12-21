@@ -14,6 +14,10 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.style.StyleSpan
+import android.text.style.ForegroundColorSpan
+import android.text.Spanned
+import android.text.SpannableString
 import android.text.TextPaint
 import android.text.TextUtils
 import com.example.gpsmapcamera.data.location.MapImage
@@ -78,7 +82,7 @@ object StampRenderer {
         val logoRight = innerRight - (if (pictures.right != null) pictureSize + gap else 0f)
         val textWidth = max(60f * dp, logoRight - textLeft - (if (logo != null) logoSize + gap else 0f))
 
-        val textFactor = if (pictures.isPair) StampLayout.NARROW_TEXT_FACTOR else 1f
+        val textFactor = StampLayout.textFactor(template, pictures.isPair)
         val yellow = Color.parseColor("#FFD000")
         fun paintFor(style: StampRowStyle): TextPaint = when (style) {
             StampRowStyle.COMPANY -> textPaint(StampLayout.COMPANY_TEXT * textFactor, bold, yellow)
@@ -86,6 +90,8 @@ object StampRenderer {
             StampRowStyle.BODY -> textPaint(StampLayout.BODY_TEXT * textFactor, plain, Color.parseColor("#E6EAF0"))
             StampRowStyle.NUMBER -> textPaint(StampLayout.BODY_TEXT * textFactor, bold, yellow)
             StampRowStyle.META -> textPaint(StampLayout.BODY_TEXT * textFactor, bold, Color.WHITE)
+            StampRowStyle.PROJECT -> textPaint(StampLayout.TITLE_TEXT * textFactor, bold, Color.WHITE)
+            StampRowStyle.PROGRESS -> textPaint(StampLayout.BODY_TEXT * textFactor, bold, Color.parseColor(StampLayout.PROGRESS_GREEN))
         }
 
         val blocks = buildList {
@@ -172,7 +178,19 @@ object StampRenderer {
     /** One text row; a row that is too long gets smaller first and is only then cut off. */
     private fun rowBlock(row: StampRow, paint: TextPaint, maxWidth: Int): TextBlock {
         val full = paint.textSize
-        fun layout(limited: Boolean) = StaticLayout.Builder.obtain(row.text, 0, row.text.length, paint, maxWidth)
+        // A badge row is white text on a coloured rounded box; leave room for its padding.
+        val badgePadH = if (row.badgeColor != null) full * 0.45f else 0f
+        val badgePadV = if (row.badgeColor != null) full * 0.18f else 0f
+        if (row.badgeColor != null) paint.color = Color.WHITE
+        val text: CharSequence = row.highlight?.takeIf { it.isNotBlank() && row.text.contains(it) }?.let { part ->
+            val start = row.text.lastIndexOf(part)
+            SpannableString(row.text).apply {
+                row.highlightColor?.let { setSpan(ForegroundColorSpan(it.toInt()), start, start + part.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                setSpan(StyleSpan(Typeface.BOLD), start, start + part.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        } ?: row.text
+        val layoutWidth = (maxWidth - 2 * badgePadH).toInt().coerceAtLeast(1)
+        fun layout(limited: Boolean) = StaticLayout.Builder.obtain(text, 0, text.length, paint, layoutWidth)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(false)
             .setLineSpacing(0f, 1.08f)
@@ -184,6 +202,20 @@ object StampRenderer {
             layout = layout(limited = false)
         }
         if (layout.lineCount > row.maxLines) layout = layout(limited = true)
+        val badge = row.badgeColor
+        if (badge != null) {
+            val width = (0 until layout.lineCount).maxOf { layout.getLineWidth(it) } + 2 * badgePadH
+            val height = layout.height + 2 * badgePadV
+            val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = badge.toInt() }
+            return TextBlock(height + full * 0.25f) { canvas, x, y ->
+                val top = y + full * 0.1f
+                canvas.drawRoundRect(RectF(x, top, x + width, top + height), full * 0.3f, full * 0.3f, boxPaint)
+                canvas.save()
+                canvas.translate(x + badgePadH, top + badgePadV)
+                layout.draw(canvas)
+                canvas.restore()
+            }
+        }
         return TextBlock(layout.height + full * 0.07f) { canvas, x, y ->
             canvas.save()
             canvas.translate(x, y)

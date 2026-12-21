@@ -432,10 +432,10 @@ private fun DetectedAddressCard(
 }
 
 @Composable
-private fun AddressMapThumbnail(location: LocationData, mapStyle: MapStyleType, modifier: Modifier) {
+private fun AddressMapThumbnail(location: LocationData, mapStyle: MapStyleType, modifier: Modifier, showRange: Boolean = false) {
     // A real map from the map tiles; the Google picture needs the Maps Static API, which the key may not have.
     when {
-        location.hasCoordinates -> TileMapThumbnail(location.latitude, location.longitude, mapStyle, modifier)
+        location.hasCoordinates -> TileMapThumbnail(location.latitude, location.longitude, mapStyle, modifier, showRangeCircle = showRange)
         BuildConfig.MAPS_API_KEY.isNotBlank() -> MiniMapThumbnail(mapStyle, modifier, showGoogleLabel = true, location = location)
         else -> MiniMapThumbnail(mapStyle, modifier)
     }
@@ -502,12 +502,14 @@ private fun SavedAddressItemCard(
                     if (offset.value != 0f) scope.launch { offset.animateTo(0f) } else onSelect()
                 }
                 .padding(vertical = 6.dp, horizontal = 2.dp),
-            verticalAlignment = Alignment.Top
+            // Map centred on the text, as in the reference app.
+            verticalAlignment = Alignment.CenterVertically
         ) {
             AddressMapThumbnail(
                 location = remember(location) { location.toLocationData() },
                 mapStyle = MapStyleType.NORMAL,
-                modifier = Modifier.padding(top = 8.dp).then(AddressThumbnailSize).graphicsLayer { alpha = contentAlpha }
+                modifier = AddressThumbnailSize.graphicsLayer { alpha = contentAlpha },
+                showRange = true
             )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f).graphicsLayer { alpha = contentAlpha }) {
@@ -528,7 +530,7 @@ private fun SavedAddressItemCard(
             // Only the selected address shows a mark, next to its name, as in the reference app.
             if (enabled && selected) {
                 Spacer(Modifier.width(8.dp))
-                SelectionIndicator(selected = true)
+                Box(Modifier.align(Alignment.Top).padding(top = 2.dp)) { SelectionIndicator(selected = true) }
             }
         }
     }

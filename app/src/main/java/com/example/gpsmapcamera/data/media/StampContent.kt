@@ -2,6 +2,10 @@ package com.example.gpsmapcamera.data.media
 
 import com.example.gpsmapcamera.data.location.MapImage
 import com.example.gpsmapcamera.data.location.PlusCodeUtil
+import com.example.gpsmapcamera.data.model.CONSTRUCTION_PROGRESS_TEMPLATE_ID
+import com.example.gpsmapcamera.data.model.FIELD_WORK_JOB_TEMPLATE_ID
+import com.example.gpsmapcamera.data.model.MATERIAL_DELIVERY_PROOF_TEMPLATE_ID
+import com.example.gpsmapcamera.data.model.SITE_INSPECTION_DEFECT_TEMPLATE_ID
 import com.example.gpsmapcamera.data.model.CompassPositionOption
 import com.example.gpsmapcamera.data.model.DEFAULT_DATE_TIME_PATTERN
 import com.example.gpsmapcamera.data.model.LocationData
@@ -55,8 +59,23 @@ object StampLayout {
     const val CLOCK_DATE_TEXT = 12f
     const val CLOCK_HEIGHT = 32f
 
+    /** Colour of the "Progress: 65% | In Progress" line of the Construction Site Progress template. */
+    const val PROGRESS_GREEN = "#9BE15D"
+
     /** Text next to two pictures gets less room. */
     const val NARROW_TEXT_FACTOR = 1f
+
+    /** Site Inspection & Defect, Field Work & Job Completion and Material Delivery Proof print many lines, so their text is smaller. */
+    const val COMPACT_TEXT_FACTOR = 0.85f
+
+    /** Text size factor of a stamp; the box, pictures and padding never change with it. */
+    fun textFactor(template: StampTemplateConfig, pair: Boolean): Float {
+        val base = if (pair) NARROW_TEXT_FACTOR else 1f
+        val compact = template.templateId == SITE_INSPECTION_DEFECT_TEMPLATE_ID || template.templateId == FIELD_WORK_JOB_TEMPLATE_ID ||
+            template.templateId == MATERIAL_DELIVERY_PROOF_TEMPLATE_ID
+        return if (compact) base * COMPACT_TEXT_FACTOR else base
+    }
+
     private const val PICTURE = 98f
     private const val PICTURE_IN_PAIR_MAX = 76f
 
@@ -90,9 +109,18 @@ fun stampPictures(template: StampTemplateConfig, location: LocationData): StampP
 val StampTemplateConfig.statusTag: String?
     get() = statusLabel.takeIf { styleType == TemplateStyleType.REPORTING && it.isNotBlank() }
 
-enum class StampRowStyle { COMPANY, TITLE, BODY, NUMBER, META }
+enum class StampRowStyle { COMPANY, TITLE, BODY, NUMBER, META, PROJECT, PROGRESS }
 
-data class StampRow(val text: String, val style: StampRowStyle, val singleLine: Boolean = true) {
+data class StampRow(
+    val text: String,
+    val style: StampRowStyle,
+    val singleLine: Boolean = true,
+    /** Part of [text] drawn bold in [highlightColor], e.g. the priority in "Priority: High". */
+    val highlight: String? = null,
+    val highlightColor: Long? = null,
+    /** Draws the row as white text on a rounded badge of this colour, e.g. "Result: Failed". */
+    val badgeColor: Long? = null
+) {
     /** Many measurements wrap onto a second line, the address onto a third, instead of being cut off. */
     val maxLines: Int get() = when {
         singleLine && style != StampRowStyle.META -> 1
@@ -117,6 +145,64 @@ fun buildStampRows(
     fun row(text: String, style: StampRowStyle = StampRowStyle.BODY, singleLine: Boolean = true) =
         add(StampRow(text, style, singleLine))
 
+    // Construction Site Progress template: its Project Details come first. Empty fields are left out.
+    if (template.templateId == CONSTRUCTION_PROGRESS_TEMPLATE_ID && branding.progress.hasAnyDetail) {
+        val progress = branding.progress
+        if (progress.projectName.isNotBlank()) row(progress.projectName.trim(), StampRowStyle.PROJECT)
+        val work = listOf(progress.workType, progress.floorArea).map { it.trim() }.filter { it.isNotBlank() }
+        if (work.isNotEmpty()) row(work.joinToString(" · "))
+        row("Progress: ${progress.progressPercent}% | ${progress.workStatus.label}", StampRowStyle.PROGRESS)
+    }
+    // Site Inspection & Defect template.
+    if (template.templateId == SITE_INSPECTION_DEFECT_TEMPLATE_ID && branding.inspection.hasAnyDetail) {
+        val inspection = branding.inspection
+        row("SITE INSPECTION REPORT", StampRowStyle.PROJECT)
+        val site = listOf(inspection.siteName, inspection.floorArea).map { it.trim() }.filter { it.isNotBlank() }
+        if (site.isNotEmpty()) row(site.joinToString(" · "))
+        if (inspection.inspectionType.isNotBlank()) row(inspection.inspectionType.trim())
+        inspection.result?.let { add(StampRow("Result: ${it.label}", StampRowStyle.META, badgeColor = it.colorHex)) }
+        val issue = inspection.defectType.trim().takeIf { it.isNotBlank() }?.let { "Issue: $it" }
+        val priority = inspection.priority
+        val issueLine = listOfNotNull(issue, priority?.let { "Priority: ${it.label}" }).joinToString("  |  ")
+        if (issueLine.isNotBlank()) {
+            add(StampRow(issueLine, StampRowStyle.BODY, highlight = priority?.label, highlightColor = priority?.colorHex))
+        }
+        if (inspection.inspectorName.isNotBlank()) row("Inspector: ${inspection.inspectorName.trim()}")
+    }
+    // Field Work & Job Completion template.
+    if (template.templateId == FIELD_WORK_JOB_TEMPLATE_ID && branding.fieldWork.hasAnyDetail) {
+        val job = branding.fieldWork
+        row("FIELD WORK REPORT", StampRowStyle.PROJECT)
+        if (job.customerName.isNotBlank()) row("Customer: ${job.customerName.trim()}")
+        if (job.serviceType.isNotBlank()) row("Service: ${job.serviceType.trim()}")
+        val reference = listOfNotNull(
+            job.jobId.trim().takeIf { it.isNotBlank() }?.let { "Job ID: $it" },
+            job.technicianName.trim().takeIf { it.isNotBlank() }?.let { "Technician: $it" }
+        )
+        if (reference.isNotEmpty()) row(reference.joinToString(" · "))
+        job.status?.let {
+            add(StampRow("Status: ${it.label}", StampRowStyle.BODY, highlight = it.label, highlightColor = it.colorHex))
+        }
+        if (job.workNotes.isNotBlank()) row("Notes: ${job.workNotes.trim()}", singleLine = false)
+    }
+    // Material Delivery Proof template.
+    if (template.templateId == MATERIAL_DELIVERY_PROOF_TEMPLATE_ID && branding.delivery.hasAnyDetail) {
+        val delivery = branding.delivery
+        row("MATERIAL DELIVERY PROOF", StampRowStyle.PROJECT)
+        if (delivery.projectName.isNotBlank()) row("Project: ${delivery.projectName.trim()}")
+        if (delivery.materialType.isNotBlank()) row("Material: ${delivery.materialType.trim()}")
+        val amount = listOf(delivery.quantity, delivery.unit).map { it.trim() }.filter { it.isNotBlank() }.joinToString(" ")
+        if (amount.isNotBlank()) add(StampRow("Quantity: $amount", StampRowStyle.BODY, highlight = amount))
+        val sources = listOfNotNull(
+            delivery.supplierName.trim().takeIf { it.isNotBlank() }?.let { "Supplier: $it" },
+            delivery.vehicleNumber.trim().takeIf { it.isNotBlank() }?.let { "Vehicle: $it" }
+        )
+        if (sources.isNotEmpty()) row(sources.joinToString(" · "))
+        if (delivery.invoiceNumber.isNotBlank()) row("Invoice / DN: ${delivery.invoiceNumber.trim()}")
+        delivery.status?.let {
+            add(StampRow("Status: ${it.label}", StampRowStyle.BODY, highlight = it.label, highlightColor = it.colorHex))
+        }
+    }
     if (template.showCompanyName && branding.companyName.isNotBlank()) {
         row(branding.companyName, StampRowStyle.COMPANY)
     }

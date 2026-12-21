@@ -28,6 +28,15 @@ import com.example.gpsmapcamera.data.model.FlashMode
 import com.example.gpsmapcamera.data.model.GridMode
 import com.example.gpsmapcamera.data.model.MapStyleType
 import com.example.gpsmapcamera.data.model.PresetTemplates
+import com.example.gpsmapcamera.data.model.JobStatus
+import com.example.gpsmapcamera.data.model.FieldWorkJob
+import com.example.gpsmapcamera.data.model.DeliveryStatus
+import com.example.gpsmapcamera.data.model.MaterialDelivery
+import com.example.gpsmapcamera.data.model.PriorityLevel
+import com.example.gpsmapcamera.data.model.InspectionResult
+import com.example.gpsmapcamera.data.model.SiteInspection
+import com.example.gpsmapcamera.data.model.WorkStatus
+import com.example.gpsmapcamera.data.model.ConstructionProgress
 import com.example.gpsmapcamera.data.model.ScreenTapAction
 import com.example.gpsmapcamera.data.model.StampFontStyle
 import com.example.gpsmapcamera.data.model.StampOrientationOption
@@ -96,6 +105,34 @@ class UserPreferencesRepository(private val context: Context) {
         val COMPANY_LOGO = stringPreferencesKey("company_logo")
         val PROJECT_NAME = stringPreferencesKey("project_name")
         val SITE_NOTES = stringPreferencesKey("site_notes")
+        val CP_PROJECT_NAME = stringPreferencesKey("cp_project_name")
+        val CP_WORK_TYPE = stringPreferencesKey("cp_work_type")
+        val CP_FLOOR_AREA = stringPreferencesKey("cp_floor_area")
+        val CP_WORK_STATUS = stringPreferencesKey("cp_work_status")
+        val CP_PROGRESS = intPreferencesKey("cp_progress_percent")
+        val SI_SITE_NAME = stringPreferencesKey("si_site_name")
+        val SI_TYPE = stringPreferencesKey("si_inspection_type")
+        val SI_FLOOR_AREA = stringPreferencesKey("si_floor_area")
+        val SI_RESULT = stringPreferencesKey("si_result")
+        val SI_DEFECT = stringPreferencesKey("si_defect_type")
+        val SI_PRIORITY = stringPreferencesKey("si_priority")
+        val SI_INSPECTOR = stringPreferencesKey("si_inspector")
+        /** No longer used: Remarks was removed from Site Inspection; cleared on the next save. */
+        val SI_REMARKS = stringPreferencesKey("si_remarks")
+        val FW_CUSTOMER = stringPreferencesKey("fw_customer")
+        val FW_SERVICE = stringPreferencesKey("fw_service_type")
+        val FW_JOB_ID = stringPreferencesKey("fw_job_id")
+        val FW_TECHNICIAN = stringPreferencesKey("fw_technician")
+        val FW_STATUS = stringPreferencesKey("fw_status")
+        val FW_NOTES = stringPreferencesKey("fw_work_notes")
+        val MD_PROJECT = stringPreferencesKey("md_project")
+        val MD_MATERIAL = stringPreferencesKey("md_material_type")
+        val MD_QUANTITY = stringPreferencesKey("md_quantity")
+        val MD_UNIT = stringPreferencesKey("md_unit")
+        val MD_SUPPLIER = stringPreferencesKey("md_supplier")
+        val MD_VEHICLE = stringPreferencesKey("md_vehicle")
+        val MD_INVOICE = stringPreferencesKey("md_invoice")
+        val MD_STATUS = stringPreferencesKey("md_status")
 
         val FN_CONFIG_JSON = stringPreferencesKey("fn_config_json")
         val FN_NEXT_NUM = intPreferencesKey("fn_next_num")
@@ -310,6 +347,39 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.COMPANY_LOGO] = next.companyLogoUri.orEmpty()
             prefs[Keys.PROJECT_NAME] = next.projectName
             prefs[Keys.SITE_NOTES] = next.siteNotes
+            prefs[Keys.CP_PROJECT_NAME] = next.constructionProgress.projectName
+            prefs[Keys.CP_WORK_TYPE] = next.constructionProgress.workType
+            prefs[Keys.CP_FLOOR_AREA] = next.constructionProgress.floorArea
+            prefs[Keys.CP_WORK_STATUS] = next.constructionProgress.workStatus.name
+            prefs[Keys.CP_PROGRESS] = next.constructionProgress.progressPercent
+            next.siteInspection.let { si ->
+                prefs[Keys.SI_SITE_NAME] = si.siteName
+                prefs[Keys.SI_TYPE] = si.inspectionType
+                prefs[Keys.SI_FLOOR_AREA] = si.floorArea
+                prefs[Keys.SI_RESULT] = si.result?.name.orEmpty()
+                prefs[Keys.SI_DEFECT] = si.defectType
+                prefs[Keys.SI_PRIORITY] = si.priority?.name.orEmpty()
+                prefs[Keys.SI_INSPECTOR] = si.inspectorName
+                prefs.remove(Keys.SI_REMARKS)
+            }
+            next.fieldWorkJob.let { fw ->
+                prefs[Keys.FW_CUSTOMER] = fw.customerName
+                prefs[Keys.FW_SERVICE] = fw.serviceType
+                prefs[Keys.FW_JOB_ID] = fw.jobId
+                prefs[Keys.FW_TECHNICIAN] = fw.technicianName
+                prefs[Keys.FW_STATUS] = fw.status?.name.orEmpty()
+                prefs[Keys.FW_NOTES] = fw.workNotes
+            }
+            next.materialDelivery.let { md ->
+                prefs[Keys.MD_PROJECT] = md.projectName
+                prefs[Keys.MD_MATERIAL] = md.materialType
+                prefs[Keys.MD_QUANTITY] = md.quantity
+                prefs[Keys.MD_UNIT] = md.unit
+                prefs[Keys.MD_SUPPLIER] = md.supplierName
+                prefs[Keys.MD_VEHICLE] = md.vehicleNumber
+                prefs[Keys.MD_INVOICE] = md.invoiceNumber
+                prefs[Keys.MD_STATUS] = md.status?.name.orEmpty()
+            }
         }
     }
 
@@ -389,7 +459,41 @@ class UserPreferencesRepository(private val context: Context) {
         companyName = prefs[Keys.COMPANY_NAME].orEmpty(),
         companyLogoUri = prefs[Keys.COMPANY_LOGO]?.ifBlank { null },
         projectName = prefs[Keys.PROJECT_NAME].orEmpty(),
-        siteNotes = prefs[Keys.SITE_NOTES].orEmpty()
+        siteNotes = prefs[Keys.SITE_NOTES].orEmpty(),
+        constructionProgress = ConstructionProgress(
+            projectName = prefs[Keys.CP_PROJECT_NAME].orEmpty(),
+            workType = prefs[Keys.CP_WORK_TYPE].orEmpty(),
+            floorArea = prefs[Keys.CP_FLOOR_AREA].orEmpty(),
+            workStatus = prefs[Keys.CP_WORK_STATUS]?.let { runCatching { WorkStatus.valueOf(it) }.getOrNull() } ?: WorkStatus.NOT_STARTED,
+            progressPercent = (prefs[Keys.CP_PROGRESS] ?: 0).coerceIn(0, 100)
+        ),
+        siteInspection = SiteInspection(
+            siteName = prefs[Keys.SI_SITE_NAME].orEmpty(),
+            inspectionType = prefs[Keys.SI_TYPE].orEmpty(),
+            floorArea = prefs[Keys.SI_FLOOR_AREA].orEmpty(),
+            result = prefs[Keys.SI_RESULT]?.let { runCatching { InspectionResult.valueOf(it) }.getOrNull() },
+            defectType = prefs[Keys.SI_DEFECT].orEmpty(),
+            priority = prefs[Keys.SI_PRIORITY]?.let { runCatching { PriorityLevel.valueOf(it) }.getOrNull() },
+            inspectorName = prefs[Keys.SI_INSPECTOR].orEmpty()
+        ),
+        fieldWorkJob = FieldWorkJob(
+            customerName = prefs[Keys.FW_CUSTOMER].orEmpty(),
+            serviceType = prefs[Keys.FW_SERVICE].orEmpty(),
+            jobId = prefs[Keys.FW_JOB_ID].orEmpty(),
+            technicianName = prefs[Keys.FW_TECHNICIAN].orEmpty(),
+            status = prefs[Keys.FW_STATUS]?.let { runCatching { JobStatus.valueOf(it) }.getOrNull() },
+            workNotes = prefs[Keys.FW_NOTES].orEmpty()
+        ),
+        materialDelivery = MaterialDelivery(
+            projectName = prefs[Keys.MD_PROJECT].orEmpty(),
+            materialType = prefs[Keys.MD_MATERIAL].orEmpty(),
+            quantity = prefs[Keys.MD_QUANTITY].orEmpty(),
+            unit = prefs[Keys.MD_UNIT].orEmpty(),
+            supplierName = prefs[Keys.MD_SUPPLIER].orEmpty(),
+            vehicleNumber = prefs[Keys.MD_VEHICLE].orEmpty(),
+            invoiceNumber = prefs[Keys.MD_INVOICE].orEmpty(),
+            status = prefs[Keys.MD_STATUS]?.let { runCatching { DeliveryStatus.valueOf(it) }.getOrNull() }
+        )
     )
 
     private fun encodeFileNameConfig(cfg: FileNameConfig): String {

@@ -69,6 +69,7 @@ import com.example.gpsmapcamera.data.model.CompassPositionOption
 import com.example.gpsmapcamera.data.model.CoordinateFormat
 import com.example.gpsmapcamera.data.model.DEFAULT_DATE_TIME_PATTERN
 import com.example.gpsmapcamera.data.model.MapStyleType
+import com.example.gpsmapcamera.data.model.WORK_TEMPLATE_IDS
 import com.example.gpsmapcamera.data.model.PresetTemplates
 import com.example.gpsmapcamera.data.model.SensorData
 import com.example.gpsmapcamera.data.model.StampFontStyle
@@ -115,7 +116,9 @@ private val DateTimePatterns = listOf(
 fun TemplateScreen(
     container: AppContainer,
     onBackClick: () -> Unit,
-    onCustomizeTemplateClick: (String) -> Unit
+    onCustomizeTemplateClick: (String) -> Unit,
+    /** The work templates (e.g. Construction Site Progress) ask for their details when picked. */
+    onOpenWorkTemplate: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val strings = appStrings()
@@ -182,6 +185,7 @@ fun TemplateScreen(
                                 .clickable {
                                     pickedTemplate = true
                                     scope.launch { container.preferences.setActiveTemplateId(cfg.templateId) }
+                                    if (cfg.templateId in WORK_TEMPLATE_IDS) onOpenWorkTemplate(cfg.templateId)
                                 }
                         ) {
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -211,7 +215,12 @@ fun TemplateScreen(
                                                     .background(BadgeRed)
                                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                                             ) {
-                                                Text(tr("New"), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text = if (cfg.templateId in WORK_TEMPLATE_IDS) tr("New").uppercase() else tr("New"),
+                                                    color = Color.White,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
                                         }
                                     }

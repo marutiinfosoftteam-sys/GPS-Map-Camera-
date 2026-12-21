@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -809,7 +811,7 @@ fun LiveGpsStampOverlay(
     val showBadge = showBadgeOverride ?: template.showAppBadge
     val pictures = stampPictures(template, location)
     val pictureSize = StampLayout.pictureSize(template, pictures.isPair).dp
-    val textFactor = if (pictures.isPair) StampLayout.NARROW_TEXT_FACTOR else 1f
+    val textFactor = StampLayout.textFactor(template, pictures.isPair)
     val stripe = if (template.showAccentStripe) StampLayout.STRIPE else 0f
 
     CompositionLocalProvider(LocalDensity provides Density(density.density * pictureScale, fontScale = 1f)) {
@@ -989,16 +991,36 @@ private fun Modifier.accentStripe(template: StampTemplateConfig): Modifier =
 @Composable
 private fun StampRowText(row: StampRow, fontFamily: FontFamily, textFactor: Float) {
     val maxFont = textFactor * when (row.style) {
-        StampRowStyle.TITLE -> StampLayout.TITLE_TEXT
+        StampRowStyle.TITLE, StampRowStyle.PROJECT -> StampLayout.TITLE_TEXT
         StampRowStyle.COMPANY -> StampLayout.COMPANY_TEXT
         else -> StampLayout.BODY_TEXT
     }
+    // Same as the saved photo: an optional bold, coloured part and an optional coloured badge.
+    val text = buildAnnotatedString {
+        append(row.text)
+        val part = row.highlight
+        if (!part.isNullOrBlank() && row.text.contains(part)) {
+            val start = row.text.lastIndexOf(part)
+            addStyle(
+                SpanStyle(color = row.highlightColor?.let { Color(it) } ?: Color.Unspecified, fontWeight = FontWeight.Bold),
+                start,
+                start + part.length
+            )
+        }
+    }
+    val badge = row.badgeColor
     Text(
-        text = row.text,
-        color = when (row.style) {
-            StampRowStyle.TITLE, StampRowStyle.META -> Color.White
+        text = text,
+        modifier = if (badge == null) Modifier else Modifier
+            .padding(top = (maxFont * 0.1f).dp, bottom = (maxFont * 0.15f).dp)
+            .clip(RoundedCornerShape((maxFont * 0.3f).dp))
+            .background(Color(badge))
+            .padding(horizontal = (maxFont * 0.45f).dp, vertical = (maxFont * 0.18f).dp),
+        color = if (badge != null) Color.White else when (row.style) {
+            StampRowStyle.TITLE, StampRowStyle.META, StampRowStyle.PROJECT -> Color.White
             StampRowStyle.COMPANY, StampRowStyle.NUMBER -> BrandYellow
             StampRowStyle.BODY -> Color(0xFFE6EAF0)
+            StampRowStyle.PROGRESS -> Color(android.graphics.Color.parseColor(StampLayout.PROGRESS_GREEN))
         },
         autoSize = TextAutoSize.StepBased(minFontSize = (maxFont * 0.62f).sp, maxFontSize = maxFont.sp, stepSize = 0.25.sp),
         lineHeight = (maxFont * 1.25f).sp,

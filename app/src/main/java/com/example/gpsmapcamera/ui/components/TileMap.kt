@@ -467,7 +467,9 @@ fun TileMapThumbnail(
     mapStyle: MapStyleType,
     modifier: Modifier = Modifier,
     zoom: Double = STREET_ZOOM,
-    showPin: Boolean = true
+    showPin: Boolean = true,
+    /** Green circle around the pin, as saved addresses show their range. */
+    showRangeCircle: Boolean = false
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(
@@ -478,7 +480,14 @@ fun TileMapThumbnail(
     ) {
         MapTiles(mapStyle, MapProjection.x(longitude), MapProjection.y(latitude), zoom, size, showErrors = false)
         if (showPin) {
-            Canvas(Modifier.fillMaxSize()) { drawMapPin(center, 7.dp.toPx()) }
+            Canvas(Modifier.fillMaxSize()) {
+                if (showRangeCircle) {
+                    val radius = this.size.minDimension * 0.3f
+                    drawCircle(GeofenceFill, radius, center)
+                    drawCircle(GeofenceGreen, radius, center, style = Stroke(1.5.dp.toPx()))
+                }
+                drawMapPin(center, 7.dp.toPx())
+            }
             Text(
                 text = mapStyle.shortAttribution,
                 color = Color(0xFF334155),

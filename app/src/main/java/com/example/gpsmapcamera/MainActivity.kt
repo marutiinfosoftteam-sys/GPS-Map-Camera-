@@ -55,6 +55,13 @@ import com.example.gpsmapcamera.ui.screens.PhoneStorageScreen
 import com.example.gpsmapcamera.ui.screens.GalleryScreen
 import com.example.gpsmapcamera.ui.screens.MediaViewerScreen
 import com.example.gpsmapcamera.ui.screens.ViewerSession
+import com.example.gpsmapcamera.ui.screens.ConstructionProgressScreen
+import com.example.gpsmapcamera.ui.screens.FieldWorkScreen
+import com.example.gpsmapcamera.ui.screens.MaterialDeliveryScreen
+import com.example.gpsmapcamera.ui.screens.SiteInspectionScreen
+import com.example.gpsmapcamera.data.model.FIELD_WORK_JOB_TEMPLATE_ID
+import com.example.gpsmapcamera.data.model.MATERIAL_DELIVERY_PROOF_TEMPLATE_ID
+import com.example.gpsmapcamera.data.model.SITE_INSPECTION_DEFECT_TEMPLATE_ID
 import com.example.gpsmapcamera.ui.screens.TemplateCustomizerScreen
 import com.example.gpsmapcamera.ui.screens.TemplateScreen
 import com.example.gpsmapcamera.ui.theme.GpsMapCameraTheme
@@ -285,7 +292,54 @@ fun GpsMapCameraAppNavigation(
                 onBackClick = { navController.popBackStack() },
                 onCustomizeTemplateClick = { templateId ->
                     navController.navigate(Screen.TemplateCustomizer.createRoute(templateId))
+                },
+                onOpenWorkTemplate = { templateId ->
+                    val route = when (templateId) {
+                        SITE_INSPECTION_DEFECT_TEMPLATE_ID -> Screen.SiteInspectionDefect.route
+                        FIELD_WORK_JOB_TEMPLATE_ID -> Screen.FieldWorkJob.route
+                        MATERIAL_DELIVERY_PROOF_TEMPLATE_ID -> Screen.MaterialDeliveryProof.route
+                        else -> Screen.ConstructionProgress.route
+                    }
+                    navController.navigate(route)
                 }
+            )
+        }
+
+        composable(Screen.ConstructionProgress.route) {
+            onCameraScreenActiveChanged(false)
+            ConstructionProgressScreen(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onOpenCamera = { backToCamera(navController) }
+            )
+        }
+
+        composable(Screen.SiteInspectionDefect.route) {
+            onCameraScreenActiveChanged(false)
+            SiteInspectionScreen(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onOpenCamera = { backToCamera(navController) }
+            )
+        }
+
+        composable(Screen.FieldWorkJob.route) {
+            onCameraScreenActiveChanged(false)
+            FieldWorkScreen(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onOpenCamera = { backToCamera(navController) },
+                onCustomize = { navController.navigate(Screen.TemplateCustomizer.createRoute(FIELD_WORK_JOB_TEMPLATE_ID)) }
+            )
+        }
+
+        composable(Screen.MaterialDeliveryProof.route) {
+            onCameraScreenActiveChanged(false)
+            MaterialDeliveryScreen(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onOpenCamera = { backToCamera(navController) },
+                onCustomize = { navController.navigate(Screen.TemplateCustomizer.createRoute(MATERIAL_DELIVERY_PROOF_TEMPLATE_ID)) }
             )
         }
 
@@ -456,5 +510,12 @@ fun GpsMapCameraAppNavigation(
                 onBackClick = { navController.popBackStack() }
             )
         }
+    }
+}
+
+/** Back to the camera that opened the template list; starts it if it isn't there. */
+private fun backToCamera(navController: androidx.navigation.NavHostController) {
+    if (!navController.popBackStack(Screen.Camera.route, inclusive = false)) {
+        navController.navigate(Screen.Camera.route) { launchSingleTop = true }
     }
 }
