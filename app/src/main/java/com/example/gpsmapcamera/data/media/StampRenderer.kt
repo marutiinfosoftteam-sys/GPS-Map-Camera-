@@ -27,6 +27,8 @@ import com.example.gpsmapcamera.data.model.StampFontStyle
 import com.example.gpsmapcamera.data.model.StampPositionOption
 import java.text.SimpleDateFormat
 import java.util.Date
+import com.example.gpsmapcamera.ui.localization.AppLanguage
+import com.example.gpsmapcamera.ui.localization.stampText
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.cos
@@ -151,7 +153,7 @@ object StampRenderer {
                 StampPicture.QR_CODE -> drawQrCode(canvas, rect, mapLink(location), dp)
                 StampPicture.COMPASS -> drawCompass(
                     canvas, rect, sensors.azimuthDegrees, sensors.cardinalDirection,
-                    sensors.orientationLabel.takeIf { template.showOrientationLabel }, dp
+                    stampText(sensors.orientationLabel).takeIf { template.showOrientationLabel }, dp
                 )
             }
         }
@@ -258,9 +260,9 @@ object StampRenderer {
     fun formatStampDate(timestampMs: Long, pattern: String, includeTz: Boolean): String {
         val date = Date(timestampMs)
         val formatted = runCatching {
-            SimpleDateFormat(pattern, Locale.getDefault()).format(date)
+            SimpleDateFormat(pattern, AppLanguage.dateLocale).format(date)
         }.getOrElse {
-            SimpleDateFormat("EEEE, dd/MM/yyyy hh:mm a", Locale.getDefault()).format(date)
+            SimpleDateFormat("EEEE, dd/MM/yyyy hh:mm a", AppLanguage.dateLocale).format(date)
         }
         if (!includeTz) return formatted
         val tz = TimeZone.getDefault()

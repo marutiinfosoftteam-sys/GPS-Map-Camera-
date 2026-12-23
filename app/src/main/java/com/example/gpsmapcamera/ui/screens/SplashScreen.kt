@@ -53,7 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.example.gpsmapcamera.BuildConfig
 import com.example.gpsmapcamera.ui.components.GpsAppLogoBadge
 import com.example.gpsmapcamera.ui.components.MapBackdropContainer
 import com.example.gpsmapcamera.ui.localization.appStrings
@@ -283,7 +282,7 @@ fun SplashScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Animated logo as the loading indicator + frosted version capsule
+            // Animated logo as the loading indicator + frosted developer credit capsule
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.alpha(footerAlpha.value)
@@ -298,7 +297,7 @@ fun SplashScreen(
                     modifier = Modifier.border(1.dp, DividerLight.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
                 ) {
                     Text(
-                        text = "${strings.appVersionPrefix} ${BuildConfig.VERSION_NAME}",
+                        text = "Developed by Maruti InfoSoft",
                         color = TextSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,

@@ -1,5 +1,6 @@
 package com.example.gpsmapcamera.data.local
 
+import com.example.gpsmapcamera.data.analytics.AppAnalytics
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -33,6 +34,7 @@ class SavedLocationRepository(context: Context) {
     }
 
     suspend fun upsert(location: SavedLocation): Long = withContext(Dispatchers.IO) {
+        AppAnalytics.log("address_saved", "is_new" to (location.id <= 0L))
         val now = System.currentTimeMillis()
         val values = ContentValues().apply {
             put(COL_TITLE, location.title.trim())
@@ -89,6 +91,7 @@ class SavedLocationRepository(context: Context) {
     }
 
     suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
+        AppAnalytics.log("address_deleted")
         dbHelper.writableDatabase.delete(TABLE_LOCATIONS, "$COL_ID = ?", arrayOf(id.toString()))
         _locations.value = readAllSync()
     }

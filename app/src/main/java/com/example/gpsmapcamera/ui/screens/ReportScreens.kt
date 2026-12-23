@@ -1,5 +1,6 @@
 package com.example.gpsmapcamera.ui.screens
 
+import com.example.gpsmapcamera.data.analytics.AppAnalytics
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -808,6 +809,7 @@ fun PhotoReportScreen(container: AppContainer, onBack: () -> Unit) {
                     else -> shareFile(context, pdf, "application/pdf")
                 }
             } catch (e: Exception) {
+                AppAnalytics.nonFatal(e, "photo_report_save")
                 toast(context, language, "PDF saving failed")
             } finally {
                 busy = null
@@ -1181,6 +1183,7 @@ fun BeforeAfterReportScreen(container: AppContainer, onBack: () -> Unit) {
                     else -> shareFile(context, pdf, "application/pdf")
                 }
             } catch (e: Exception) {
+                AppAnalytics.nonFatal(e, "before_after_report_save")
                 toast(context, language, "PDF saving failed")
             } finally {
                 busy = null
@@ -1601,6 +1604,7 @@ fun GeoExportScreen(container: AppContainer, kind: GeoExportKind, onBack: () -> 
                                 exported = ReportExports.exportGeo(context, kind, chosen, includeRoute, folder)
                                 chosen = emptyList()
                             } catch (e: Exception) {
+                                AppAnalytics.nonFatal(e, "geo_export")
                                 toast(context, language, "Failed to save ${kind.label} Report")
                             } finally {
                                 busy = false

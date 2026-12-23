@@ -1,5 +1,6 @@
 package com.example.gpsmapcamera.data.media
 
+import com.example.gpsmapcamera.data.analytics.AppAnalytics
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -490,6 +491,7 @@ object ReportExports {
 
     /** Saves every page of [pdf] as a JPEG photo in Pictures/<storage folder> Reports. Returns how many were saved. */
     suspend fun savePdfAsImages(context: Context, pdf: File, storageFolder: String): Int = withContext(Dispatchers.IO) {
+        AppAnalytics.log("report_image_saved")
         var saved = 0
         ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             PdfRenderer(fd).use { renderer ->
@@ -558,6 +560,7 @@ object ReportExports {
         includeRoute: Boolean,
         storageFolder: String
     ): File = withContext(Dispatchers.IO) {
+        AppAnalytics.log("report_geo_exported", "format" to kind.extension, "photos" to photos.size)
         val placed = photos.filter { it.latitude != null && it.longitude != null }.sortedBy { it.dateAddedSeconds }
         val imageNames = mutableMapOf<String, String>()
         if (kind == GeoExportKind.KMZ) placed.forEachIndexed { i, p -> imageNames[p.uriString] = "files/photo_${i + 1}.jpg" }

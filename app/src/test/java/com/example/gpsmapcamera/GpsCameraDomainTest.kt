@@ -24,6 +24,7 @@ import com.example.gpsmapcamera.data.model.toDms
 import com.example.gpsmapcamera.ui.components.AppIcon
 import com.example.gpsmapcamera.ui.localization.AllLanguageOptions
 import com.example.gpsmapcamera.ui.localization.AppStrings
+import com.example.gpsmapcamera.ui.localization.ExtraUiTranslations
 import com.example.gpsmapcamera.ui.localization.MoreUiTranslations
 import com.example.gpsmapcamera.data.location.MapLayer
 import com.example.gpsmapcamera.data.location.MapProjection
@@ -146,7 +147,7 @@ class GpsCameraDomainTest {
 
     @Test
     fun testLanguagesAreComplete() {
-        assertEquals(19, AllLanguageOptions.size)
+        assertEquals(27, AllLanguageOptions.size)
         AllLanguageOptions.filter { it.code != "en" }.forEach { opt ->
             val row = UiTranslations.row(opt.code) ?: error("No translations for ${opt.code}")
             assertEquals(opt.code, UiTranslations.keys.size, row.size)
@@ -170,6 +171,16 @@ class GpsCameraDomainTest {
             assertTrue(opt.code, strings.cameraAccessDesc != english.cameraAccessDesc)
             assertTrue(opt.code, strings.splashHero1 != english.splashHero1)
         }
+        // Third table: templates, options, statuses and stamp labels in every language.
+        AllLanguageOptions.filter { it.code != "en" }.forEach { opt ->
+            val row = ExtraUiTranslations.row(opt.code) ?: error("No extra translations for ${opt.code}")
+            assertEquals(opt.code, ExtraUiTranslations.keys.size, row.size)
+            assertTrue(opt.code, row.none { it.isBlank() })
+            ExtraUiTranslations.keys.zip(row).forEach { (key, text) ->
+                listOf("%d", "%s").forEach { assertEquals("${opt.code}: $key", key.contains(it), text.contains(it)) }
+            }
+        }
+        assertEquals("北向き", UiTranslations.translate("ja", "Facing North"))
         assertEquals("PHOTO", stringsForLanguage("en").modePhoto)
     }
 

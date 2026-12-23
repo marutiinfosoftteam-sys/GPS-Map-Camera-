@@ -68,6 +68,7 @@ import com.example.gpsmapcamera.data.model.PresetTemplates
 import com.example.gpsmapcamera.data.model.SensorData
 import com.example.gpsmapcamera.data.model.StampBranding
 import com.example.gpsmapcamera.data.model.StampTemplateConfig
+import com.example.gpsmapcamera.ui.components.localizedSavedPlace
 import com.example.gpsmapcamera.ui.components.AppIcons
 import com.example.gpsmapcamera.ui.components.LiveGpsStampOverlay
 import com.example.gpsmapcamera.ui.components.PopupAccent
@@ -451,8 +452,12 @@ internal fun rememberWtPreviewData(container: AppContainer): WtPreviewData {
     val activeSavedId by container.preferences.activeSavedLocationId.collectAsState(initial = null)
     val storageFolder by container.preferences.storageFolderName.collectAsState(initial = "GPS Map Camera")
     // The stamp shows the same place as the camera: the selected saved address, otherwise the GPS one.
-    val location = remember(detected, savedLocations, activeSavedId) {
-        savedLocations.firstOrNull { it.id == activeSavedId }?.toLocationData()?.copy(
+    val savedPlace = localizedSavedPlace(
+        container,
+        remember(savedLocations, activeSavedId) { savedLocations.firstOrNull { it.id == activeSavedId }?.toLocationData() }
+    )
+    val location = remember(detected, savedPlace) {
+        savedPlace?.copy(
             altitudeMeters = detected.altitudeMeters,
             hasAltitude = detected.hasAltitude,
             accuracyMeters = detected.accuracyMeters

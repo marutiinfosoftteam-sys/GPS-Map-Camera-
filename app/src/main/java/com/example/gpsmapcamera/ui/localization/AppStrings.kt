@@ -18,7 +18,10 @@ val IndianLanguageOptions = listOf(
     LanguageOption("ta", "தமிழ்", "Tamil", monogram = "த", isIndianLanguage = true),
     LanguageOption("mr", "मराठी", "Marathi", monogram = "म", isIndianLanguage = true),
     LanguageOption("gu", "ગુજરાતી", "Gujarati", monogram = "ગ", isIndianLanguage = true),
-    LanguageOption("bn", "বাংলা", "Bengali", monogram = "ব", isIndianLanguage = true)
+    LanguageOption("bn", "বাংলা", "Bengali", monogram = "ব", isIndianLanguage = true),
+    LanguageOption("te", "తెలుగు", "Telugu", monogram = "తె", isIndianLanguage = true),
+    LanguageOption("ml", "മലയാളം", "Malayalam", monogram = "മ", isIndianLanguage = true),
+    LanguageOption("pa", "ਪੰਜਾਬੀ", "Punjabi", monogram = "ਪ", isIndianLanguage = true)
 )
 
 val GlobalLanguageOptionsAfterIndian = listOf(
@@ -33,7 +36,12 @@ val GlobalLanguageOptionsAfterIndian = listOf(
     LanguageOption("de", "Deutsch", "German"),
     LanguageOption("it", "Italiano", "Italian"),
     LanguageOption("zh", "中文", "Chinese"),
-    LanguageOption("ms", "Bahasa Melayu", "Malay")
+    LanguageOption("ms", "Bahasa Melayu", "Malay"),
+    LanguageOption("ar", "العربية", "Arabic"),
+    LanguageOption("ur", "اردو", "Urdu"),
+    LanguageOption("fa", "فارسی", "Persian"),
+    LanguageOption("tr", "Türkçe", "Turkish"),
+    LanguageOption("ja", "日本語", "Japanese")
 )
 
 val EnglishLanguageOption = LanguageOption("en", "English", "English")
@@ -243,7 +251,7 @@ private fun baseStringsForLanguage(code: String): AppStrings {
             myFilesTitle = "Мои файлы",
             fileNameTitle = "Имя файла"
         )
-        "ja", "ko" -> if (code == "ko") AppStrings(
+        "ko" -> AppStrings(
             chooseLanguageTitle = "선호하는 언어를 선택하세요",
             continueInPrefix = "계속하기:",
             enablePermissionsTitle = "필수 권한 허용",
@@ -258,7 +266,7 @@ private fun baseStringsForLanguage(code: String): AppStrings {
             templatesTitle = "템플릿",
             myFilesTitle = "내 파일",
             fileNameTitle = "파일 이름"
-        ) else AppStrings()
+        )
         "zh" -> AppStrings(
             chooseLanguageTitle = "选择您的首选语言",
             continueInPrefix = "继续使用",
@@ -409,6 +417,78 @@ private fun baseStringsForLanguage(code: String): AppStrings {
             allowPermissions = "অনুমতি দিন",
             openCamera = "ক্যামেরা খুলুন",
             settingsTitle = "সেটিংস"
+        )
+        "ar" -> AppStrings(
+            chooseLanguageTitle = "اختر لغتك المفضلة",
+            continueInPrefix = "المتابعة بـ",
+            enablePermissionsTitle = "تفعيل الأذونات المطلوبة",
+            allowed = "مسموح",
+            needed = "مطلوب",
+            allowPermissions = "السماح بالأذونات",
+            openCamera = "فتح الكاميرا"
+        )
+        "ur" -> AppStrings(
+            chooseLanguageTitle = "اپنی پسندیدہ زبان منتخب کریں",
+            continueInPrefix = "جاری رکھیں:",
+            enablePermissionsTitle = "ضروری اجازتیں فعال کریں",
+            allowed = "اجازت ہے",
+            needed = "ضروری",
+            allowPermissions = "اجازت دیں",
+            openCamera = "کیمرہ کھولیں"
+        )
+        "fa" -> AppStrings(
+            chooseLanguageTitle = "زبان دلخواه خود را انتخاب کنید",
+            continueInPrefix = "ادامه با",
+            enablePermissionsTitle = "فعال کردن مجوزهای لازم",
+            allowed = "مجاز",
+            needed = "لازم",
+            allowPermissions = "اجازه دادن مجوزها",
+            openCamera = "باز کردن دوربین"
+        )
+        "tr" -> AppStrings(
+            chooseLanguageTitle = "Tercih Ettiğiniz Dili Seçin",
+            continueInPrefix = "Şununla devam et:",
+            enablePermissionsTitle = "Gerekli İzinleri Etkinleştir",
+            allowed = "İzin verildi",
+            needed = "Gerekli",
+            allowPermissions = "İzinlere İzin Ver",
+            openCamera = "Kamerayı Aç"
+        )
+        "ja" -> AppStrings(
+            chooseLanguageTitle = "希望の言語を選択してください",
+            continueInPrefix = "次の言語で続行：",
+            enablePermissionsTitle = "必要な権限を有効にする",
+            allowed = "許可済み",
+            needed = "必要",
+            allowPermissions = "権限を許可",
+            openCamera = "カメラを開く"
+        )
+        "te" -> AppStrings(
+            chooseLanguageTitle = "మీకు ఇష్టమైన భాషను ఎంచుకోండి",
+            continueInPrefix = "ఇందులో కొనసాగండి:",
+            enablePermissionsTitle = "అవసరమైన అనుమతులను ప్రారంభించండి",
+            allowed = "అనుమతించబడింది",
+            needed = "అవసరం",
+            allowPermissions = "అనుమతులు ఇవ్వండి",
+            openCamera = "కెమెరా తెరవండి"
+        )
+        "ml" -> AppStrings(
+            chooseLanguageTitle = "നിങ്ങളുടെ ഇഷ്ട ഭാഷ തിരഞ്ഞെടുക്കുക",
+            continueInPrefix = "ഇതിൽ തുടരുക:",
+            enablePermissionsTitle = "ആവശ്യമായ അനുമതികൾ ഓണാക്കുക",
+            allowed = "അനുവദിച്ചു",
+            needed = "ആവശ്യമാണ്",
+            allowPermissions = "അനുമതികൾ നൽകുക",
+            openCamera = "ക്യാമറ തുറക്കുക"
+        )
+        "pa" -> AppStrings(
+            chooseLanguageTitle = "ਆਪਣੀ ਪਸੰਦੀਦਾ ਭਾਸ਼ਾ ਚੁਣੋ",
+            continueInPrefix = "ਇਸ ਵਿੱਚ ਜਾਰੀ ਰੱਖੋ:",
+            enablePermissionsTitle = "ਲੋੜੀਂਦੀਆਂ ਇਜਾਜ਼ਤਾਂ ਚਾਲੂ ਕਰੋ",
+            allowed = "ਇਜਾਜ਼ਤ ਹੈ",
+            needed = "ਲੋੜੀਂਦਾ",
+            allowPermissions = "ਇਜਾਜ਼ਤਾਂ ਦਿਓ",
+            openCamera = "ਕੈਮਰਾ ਖੋਲ੍ਹੋ"
         )
         else -> AppStrings()
     }

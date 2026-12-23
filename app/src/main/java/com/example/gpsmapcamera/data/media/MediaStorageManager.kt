@@ -1,5 +1,6 @@
 package com.example.gpsmapcamera.data.media
 
+import com.example.gpsmapcamera.data.analytics.AppAnalytics
 import android.app.RecoverableSecurityException
 import android.content.ContentUris
 import android.content.ContentValues
@@ -219,6 +220,7 @@ class MediaStorageManager(private val context: Context) {
         displayName: String,
         folderName: String
     ): Uri? = withContext(Dispatchers.IO) {
+        AppAnalytics.log("report_pdf_saved")
         val reportsDir = File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "$folderName Reports")
         if (!reportsDir.exists()) reportsDir.mkdirs()
         val destFile = File(reportsDir, displayName)

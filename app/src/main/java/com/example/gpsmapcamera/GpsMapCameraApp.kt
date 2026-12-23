@@ -51,6 +51,8 @@ class GpsMapCameraApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Firebase Cloud Messaging: notification channel, device token and the "all" topic.
+        com.example.gpsmapcamera.data.push.PushNotifications.init(this)
         // The saved addresses are ready by the time the camera needs the selected one.
         container.appScope.launch(Dispatchers.IO) { runCatching { container.savedLocations.refresh() } }
     }

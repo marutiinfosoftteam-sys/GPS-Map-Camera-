@@ -33,6 +33,7 @@ import com.example.gpsmapcamera.ui.components.LocalStaticMaps
 import com.example.gpsmapcamera.ui.localization.LocalAppStrings
 import com.example.gpsmapcamera.ui.localization.LocalUiLanguage
 import com.example.gpsmapcamera.ui.localization.stringsForLanguage
+import com.example.gpsmapcamera.ui.localization.AppLanguage
 import com.example.gpsmapcamera.ui.navigation.Screen
 import com.example.gpsmapcamera.ui.screens.AddEditLocationScreen
 import com.example.gpsmapcamera.ui.screens.CameraScreen
@@ -65,6 +66,7 @@ import com.example.gpsmapcamera.data.model.SITE_INSPECTION_DEFECT_TEMPLATE_ID
 import com.example.gpsmapcamera.ui.screens.TemplateCustomizerScreen
 import com.example.gpsmapcamera.ui.screens.TemplateScreen
 import com.example.gpsmapcamera.ui.theme.GpsMapCameraTheme
+import com.example.gpsmapcamera.ui.components.ForceUpdateGate
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -96,12 +98,18 @@ class MainActivity : ComponentActivity() {
                 }
             }.getOrNull() ?: ("en" to CameraSettingsState())
         }
+        AppLanguage.code = storedLanguage
         setContent {
             val languageCode by container.preferences.languageCode.collectAsState(initial = storedLanguage)
             val isOnline by container.internet.isOnline.collectAsState()
             val cameraSettings by container.preferences.cameraSettings.collectAsState(initial = storedSettings)
             currentVolumeAction = cameraSettings.volumeButtonAction
-            val localizedStrings = remember(languageCode) { stringsForLanguage(languageCode) }
+            val localizedStrings = remember(languageCode) {
+                // The stamp, dates and address lookup follow the chosen language from the next frame on.
+                AppLanguage.code = languageCode
+                stringsForLanguage(languageCode)
+            }
+            LaunchedEffect(languageCode) { container.locationAndSensors.refreshAddressLanguage() }
 
             CompositionLocalProvider(
                 LocalAppStrings provides localizedStrings,
@@ -140,6 +148,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (showOffline) OfflineScreen()
+                    // A mandatory update (Remote Config) covers everything, the offline notice too.
+                    ForceUpdateGate()
                 }
             }
         }

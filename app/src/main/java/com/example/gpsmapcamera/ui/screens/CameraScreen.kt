@@ -1,5 +1,8 @@
 package com.example.gpsmapcamera.ui.screens
 
+import com.example.gpsmapcamera.data.analytics.AppAnalytics
+import com.example.gpsmapcamera.data.push.PushNotifications
+import com.example.gpsmapcamera.ui.components.localizedSavedPlace
 import com.example.gpsmapcamera.ui.components.AnimatedLogoLoader
 import androidx.lifecycle.Observer
 import android.Manifest
@@ -243,8 +246,9 @@ fun CameraScreen(
     val selectedSaved: SavedLocation? = remember(activeSavedId, savedLocations) {
         activeSavedId?.let { id -> savedLocations.firstOrNull { it.id == id } }
     }
-    val activeLocation: LocationData = remember(detectedLocation, selectedSaved) {
-        selectedSaved?.toLocationData()?.copy(
+    val savedPlace = localizedSavedPlace(container, remember(selectedSaved) { selectedSaved?.toLocationData() })
+    val activeLocation: LocationData = remember(detectedLocation, savedPlace) {
+        savedPlace?.copy(
             altitudeMeters = detectedLocation.altitudeMeters,
             hasAltitude = detectedLocation.hasAltitude,
             accuracyMeters = detectedLocation.accuracyMeters,
@@ -272,6 +276,24 @@ fun CameraScreen(
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+
+    // QR Code Detection (Settings switch): live scanning in Photo mode only.
+    val qrExecutor = remember { Executors.newSingleThreadExecutor() }
+    val qrScanner = remember { newQrScanner() }
+    var qrHit by remember { mutableStateOf<QrHit?>(null) }
+    var qrDismissed by remember { mutableStateOf<String?>(null) }
+    var qrLastSeenMs by remember { mutableLongStateOf(0L) }
+    DisposableEffect(Unit) { onDispose { qrScanner.close(); qrExecutor.shutdown() } }
+    val onQrResult: (QrHit?) -> Unit = { hit ->
+        val now = SystemClock.elapsedRealtime()
+        if (hit != null) {
+            qrLastSeenMs = now
+            if (hit.raw != qrDismissed) qrHit = hit
+        } else if (now - qrLastSeenMs > 3000) {
+            // A closed code shows again once it has been out of view for a few seconds.
+            qrDismissed = null
+        }
+    }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecordingVideo by remember { mutableStateOf(false) }
     var recordingSeconds by remember { mutableIntStateOf(0) }
@@ -301,7 +323,18 @@ fun CameraScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (!granted) {
-            Toast.makeText(context, "Storage permission is needed to save photos and videos", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, translateUi(language, "Storage permission is needed to save photos and videos"), Toast.LENGTH_LONG).show()
+        }
+    }
+    // Push notifications (Android 13+): asked once, after the camera is open.
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> AppAnalytics.log("notification_permission", "granted" to granted) }
+    LaunchedEffect(Unit) {
+        delay(1500)
+        if (PushNotifications.shouldAskPermission(context)) {
+            PushNotifications.markPermissionAsked(context)
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
     // The phone’s location is switched off: Android’s one-tap dialog turns it on, as in the reference app.
@@ -473,7 +506,8 @@ fun CameraScreen(
         cameraSettings.aspectRatio,
         cameraSettings.videoQualityLabel,
         captureJpegQuality,
-        selectedMode == CameraMode.VIDEO
+        selectedMode == CameraMode.VIDEO,
+        cameraSettings.qrCodeDetectionEnabled
     ) {
         val pv = previewView ?: return@LaunchedEffect
         if (!cameraSettingsLoaded) return@LaunchedEffect
@@ -532,12 +566,24 @@ fun CameraScreen(
                             }
                         )
                         .build()
-                    val cam = cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        selector,
-                        previewUseCase,
-                        imgUseCase
-                    )
+                    val qrUseCase = if (cameraSettings.qrCodeDetectionEnabled) {
+                        qrAnalysisUseCase(qrScanner, qrExecutor, onQrResult)
+                    } else {
+                        qrHit = null
+                        null
+                    }
+                    val cam = runCatching {
+                        cameraProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            selector,
+                            *listOfNotNull(previewUseCase, imgUseCase, qrUseCase).toTypedArray()
+                        )
+                    }.getOrElse { err ->
+                        // A camera that can't add frame analysis keeps working without QR scanning.
+                        if (qrUseCase == null) throw err
+                        cameraProvider.unbindAll()
+                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, previewUseCase, imgUseCase)
+                    }
                     boundCamera = cam
                     imageCapture = imgUseCase
                     videoCapture = null
@@ -722,6 +768,7 @@ fun CameraScreen(
                                     )
                                 )
                                 latestMedia = newestMedia(container, folder)
+                                AppAnalytics.log("photo_captured", "saved" to (savedUri != null))
                                 val screenVisible = !openingPreview &&
                                     lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                                 when {
@@ -737,6 +784,7 @@ fun CameraScreen(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
+                                AppAnalytics.nonFatal(e, "photo_save")
                                 Toast.makeText(appContext, "Capture failed: ${e.message}", Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -795,7 +843,7 @@ fun CameraScreen(
                         container.appScope.launch {
                             try {
                                 if (!usable) {
-                                    Toast.makeText(appContext, "Video recording error", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(appContext, translateUi(language, "Video recording error"), Toast.LENGTH_SHORT).show()
                                     return@launch
                                 }
                                 val seq = container.preferences.incrementFileSequence()
@@ -813,6 +861,7 @@ fun CameraScreen(
                                     preferSdCard = settings.saveToSdCard
                                 )
                                 latestMedia = newestMedia(container, folder)
+                                AppAnalytics.log("video_captured", "saved" to (saved != null))
                                 Toast.makeText(
                                     appContext,
                                     translateUi(
@@ -824,6 +873,7 @@ fun CameraScreen(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
+                                AppAnalytics.nonFatal(e, "video_save")
                                 Toast.makeText(appContext, "Couldn't save the video: ${e.message}", Toast.LENGTH_LONG).show()
                             } finally {
                                 tempVideo.delete()
@@ -832,6 +882,7 @@ fun CameraScreen(
                     }
                 }
         } catch (e: Exception) {
+            AppAnalytics.nonFatal(e, "camera")
             // e.g. SecurityException if audio permission was revoked, or IllegalStateException
             // if the recorder is busy.
             isRecordingVideo = false
@@ -1217,6 +1268,16 @@ fun CameraScreen(
 
                         // Zoom Pill Row (1x / 2x matching Camera Screenshot #7)
                         if (!fullFrameVideo) {
+                            val shownQr = qrHit?.takeIf { cameraSettings.qrCodeDetectionEnabled && selectedMode == CameraMode.PHOTO }
+                            if (shownQr != null) {
+                                QrResultPopup(
+                                    hit = shownQr,
+                                    onOpen = { openQrHit(context, shownQr, language) },
+                                    onCopy = { copyQrText(context, shownQr.copyText, language) },
+                                    onClose = { qrDismissed = shownQr.raw; qrHit = null }
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            }
                             ZoomSelectorPills(
                                 currentZoom = zoomRatio,
                                 minZoom = minZoomRatio,

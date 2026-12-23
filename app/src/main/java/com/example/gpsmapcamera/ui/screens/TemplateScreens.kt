@@ -578,7 +578,7 @@ fun TemplateCustomizerScreen(
                 CustomizerCheckRow(
                     title = "Orientation Label",
                     checked = draft.showOrientationLabel,
-                    valueText = sensors.orientationLabel,
+                    valueText = tr(sensors.orientationLabel),
                     hasArrow = false,
                     onToggle = { updateDraft(draft.copy(showOrientationLabel = !draft.showOrientationLabel)) },
                     onRowClick = { updateDraft(draft.copy(showOrientationLabel = !draft.showOrientationLabel)) }

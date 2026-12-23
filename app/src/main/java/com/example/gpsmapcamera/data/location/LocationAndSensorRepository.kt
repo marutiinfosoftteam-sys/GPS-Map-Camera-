@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
 import com.example.gpsmapcamera.data.model.LocationData
 import com.example.gpsmapcamera.data.model.SensorData
+import com.example.gpsmapcamera.ui.localization.AppLanguage
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationSettingsRequest
@@ -107,6 +108,21 @@ class LocationAndSensorRepository(private val context: Context) {
     // Coordinates the current address text belongs to; null while there is no address.
     @Volatile
     private var addressResolvedAt: Pair<Double, Double>? = null
+
+    // App language the current address text was looked up in.
+    @Volatile
+    private var addressLanguage: String = AppLanguage.code
+
+    /** Looks the detected address up again in the newly chosen app language. */
+    fun refreshAddressLanguage() {
+        if (addressLanguage == AppLanguage.code) return
+        val now = _detectedLocation.value
+        if (!now.hasCoordinates || addressResolvedAt == null) return
+        geocodeJob?.cancel()
+        addressResolvedAt = null
+        lastGeocodeAttemptMs = 0L
+        resolveAddressIfNeeded(now.latitude, now.longitude)
+    }
 
     fun hasFineLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -336,6 +352,7 @@ class LocationAndSensorRepository(private val context: Context) {
         lastGeocodeAttemptMs = now
 
         geocodeJob = repoScope.launch {
+            val language = AppLanguage.code
             val resolved = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) { reverseGeocode(lat, lng) } ?: return@launch
             // Only the address comes from the geocoder; a newer fix may already have set the position.
             // If the phone moved away meanwhile, the address belongs to another place: drop it and
@@ -346,6 +363,7 @@ class LocationAndSensorRepository(private val context: Context) {
                 return@launch
             }
             addressResolvedAt = lat to lng
+            addressLanguage = language
             _detectedLocation.update {
                 it.copy(
                     city = resolved.city,
@@ -389,11 +407,35 @@ class LocationAndSensorRepository(private val context: Context) {
         private const val GEOCODE_TIMEOUT_MS = 12_000L
     }
 
-    suspend fun reverseGeocode(latitude: Double, longitude: Double): LocationData? {
+    // City, state and country of saved addresses in each app language, keyed by placeKey().
+    private val _localizedPlaces = MutableStateFlow<Map<String, LocationData>>(emptyMap())
+    val localizedPlaces: StateFlow<Map<String, LocationData>> = _localizedPlaces.asStateFlow()
+    private val placeRequests = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    fun placeKey(latitude: Double, longitude: Double, language: String): String =
+        String.format(Locale.US, "%.5f,%.5f,%s", latitude, longitude, language)
+
+    /** Looks up the city, state and country of a saved address in [language], once per place. */
+    fun requestLocalizedPlace(latitude: Double, longitude: Double, language: String) {
+        val key = placeKey(latitude, longitude, language)
+        if (key in _localizedPlaces.value || !placeRequests.add(key)) return
+        repoScope.launch {
+            val found = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) {
+                reverseGeocode(latitude, longitude, Locale.forLanguageTag(language))
+            }
+            if (found == null) placeRequests.remove(key) else _localizedPlaces.update { it + (key to found) }
+        }
+    }
+
+    suspend fun reverseGeocode(
+        latitude: Double,
+        longitude: Double,
+        locale: Locale = AppLanguage.addressLocale
+    ): LocationData? {
         if (!Geocoder.isPresent()) return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                val geocoder = Geocoder(appContext, Locale.getDefault())
+                val geocoder = Geocoder(appContext, locale)
                 val addresses = getFromLocationCompat(geocoder, latitude, longitude, 1)
                 val addr = addresses.firstOrNull() ?: return@withContext null
                 mapAddressToLocationData(addr, latitude, longitude)
@@ -406,7 +448,7 @@ class LocationAndSensorRepository(private val context: Context) {
         if (!Geocoder.isPresent()) return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                val geocoder = Geocoder(appContext, Locale.getDefault())
+                val geocoder = Geocoder(appContext, AppLanguage.addressLocale)
                 getFromLocationCompat(geocoder, latitude, longitude, 1).firstOrNull()
                     ?.toSearchResult(fallbackTitle = "", latitude = latitude, longitude = longitude)
             }.getOrNull()
@@ -417,7 +459,7 @@ class LocationAndSensorRepository(private val context: Context) {
         if (query.isBlank() || !Geocoder.isPresent()) return emptyList()
         return withContext(Dispatchers.IO) {
             runCatching {
-                val geocoder = Geocoder(appContext, Locale.getDefault())
+                val geocoder = Geocoder(appContext, AppLanguage.addressLocale)
                 getFromLocationNameCompat(geocoder, query.trim(), 5).map { addr ->
                     addr.toSearchResult(fallbackTitle = query.trim(), latitude = addr.latitude, longitude = addr.longitude)
                 }

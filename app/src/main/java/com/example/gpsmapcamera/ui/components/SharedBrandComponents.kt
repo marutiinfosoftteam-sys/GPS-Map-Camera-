@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +85,7 @@ import com.example.gpsmapcamera.data.model.SensorData
 import com.example.gpsmapcamera.data.model.StampBranding
 import com.example.gpsmapcamera.data.model.StampFontStyle
 import com.example.gpsmapcamera.data.model.StampTemplateConfig
+import com.example.gpsmapcamera.ui.localization.stampText
 import com.example.gpsmapcamera.ui.theme.BrandYellow
 import com.example.gpsmapcamera.ui.theme.LinkBlue
 import com.example.gpsmapcamera.ui.theme.MapCanvasBg
@@ -651,9 +653,67 @@ fun CountryFlagIcon(
                 drawCircle(Color(0xFF010066), radius = h * 0.15f, center = Offset(w * 0.23f, sH * 4f))
                 drawStar(Offset(w * 0.33f, sH * 4f), h * 0.11f, Color(0xFFFFCC00))
             }
+            "ar" -> { // Saudi Arabia: the Shahada above a sword on green
+                val green = Color(0xFF006C35)
+                drawRect(green)
+                flagText("لا إله إلا الله محمد رسول الله", w / 2f, h * 0.48f, h * 0.24f, w * 0.78f, android.graphics.Color.WHITE)
+                drawLine(Color.White, Offset(w * 0.22f, h * 0.70f), Offset(w * 0.72f, h * 0.70f), strokeWidth = h * 0.045f)
+                drawLine(Color.White, Offset(w * 0.66f, h * 0.62f), Offset(w * 0.66f, h * 0.78f), strokeWidth = h * 0.04f)
+                drawLine(Color.White, Offset(w * 0.72f, h * 0.70f), Offset(w * 0.78f, h * 0.70f), strokeWidth = h * 0.07f)
+            }
+            "ur" -> { // Pakistan
+                val green = Color(0xFF01411C)
+                drawRect(Color.White)
+                drawRect(green, Offset(w * 0.25f, 0f), Size(w * 0.75f, h))
+                drawCircle(Color.White, radius = h * 0.30f, center = Offset(w * 0.60f, h * 0.53f))
+                drawCircle(green, radius = h * 0.26f, center = Offset(w * 0.645f, h * 0.465f))
+                drawStar(Offset(w * 0.715f, h * 0.36f), h * 0.11f, Color.White)
+            }
+            "fa" -> { // Iran: green, white and red with the emblem and the Takbir edging
+                drawRect(Color(0xFF239F40), Offset.Zero, Size(w, h / 3f))
+                drawRect(Color.White, Offset(0f, h / 3f), Size(w, h / 3f))
+                drawRect(Color(0xFFDA0000), Offset(0f, h * 2f / 3f), Size(w, h / 3f))
+                val dashW = w / 24f
+                for (i in 0 until 11) {
+                    val x = dashW * (1.5f + i * 2f)
+                    drawRect(Color.White, Offset(x, h / 3f - h * 0.05f), Size(dashW, h * 0.03f))
+                    drawRect(Color.White, Offset(x, h * 2f / 3f + h * 0.02f), Size(dashW, h * 0.03f))
+                }
+                flagText("\u262B", w / 2f, h * 0.61f, h * 0.30f, w, android.graphics.Color.rgb(0xDA, 0, 0))
+            }
+            "tr" -> { // Türkiye
+                val red = Color(0xFFE30A17)
+                drawRect(red)
+                drawCircle(Color.White, radius = h * 0.25f, center = Offset(w * 0.36f, h / 2f))
+                drawCircle(red, radius = h * 0.20f, center = Offset(w * 0.40f, h / 2f))
+                drawStar(Offset(w * 0.55f, h / 2f), h * 0.125f, Color.White)
+            }
+            "ja" -> { // Japan
+                drawRect(Color.White)
+                drawCircle(Color(0xFFBC002D), radius = h * 0.30f, center = Offset(w / 2f, h / 2f))
+            }
             else -> drawRect(Color(0xFFE2E8F0))
         }
     }
+}
+
+/** Centred text on a flag, shrunk to [maxWidth] when needed; [baseline] is the text baseline. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.flagText(
+    text: String,
+    centerX: Float,
+    baseline: Float,
+    textSize: Float,
+    maxWidth: Float,
+    color: Int
+) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        this.textSize = textSize
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    val width = paint.measureText(text)
+    if (width > maxWidth) paint.textScaleX = maxWidth / width
+    drawContext.canvas.nativeCanvas.drawText(text, centerX, baseline, paint)
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStar(
@@ -928,7 +988,7 @@ private fun StampPictureBox(
             if (showLabel) {
                 Box(Modifier.fillMaxWidth().height(StampLayout.COMPASS_LABEL_HEIGHT.dp), contentAlignment = Alignment.BottomCenter) {
                     Text(
-                        text = sensors.orientationLabel,
+                        text = stampText(sensors.orientationLabel),
                         color = Color.White,
                         autoSize = TextAutoSize.StepBased(minFontSize = 5.sp, maxFontSize = StampLayout.COMPASS_LABEL.sp, stepSize = 0.25.sp),
                         lineHeight = (StampLayout.COMPASS_LABEL * 1.2f).sp,

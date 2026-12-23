@@ -1,5 +1,6 @@
 package com.example.gpsmapcamera.data.preferences
 
+import com.example.gpsmapcamera.data.analytics.AppAnalytics
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -270,6 +271,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setLanguageCode(code: String) {
         context.dataStore.edit { it[Keys.LANGUAGE_CODE] = code }
+        AppAnalytics.log("language_changed", "language" to code)
     }
 
     suspend fun setOnboardingCompleted(done: Boolean) {
@@ -282,6 +284,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setActiveSavedLocationId(id: Long?) {
         context.dataStore.edit { it[Keys.ACTIVE_SAVED_LOCATION_ID] = id ?: -1L }
+        AppAnalytics.log("address_selected", "type" to if (id == null || id < 0) "detected" else "saved")
     }
 
     suspend fun setActiveTemplateId(templateId: String) {
@@ -289,6 +292,7 @@ class UserPreferencesRepository(private val context: Context) {
             it[Keys.ACTIVE_TEMPLATE_ID] = templateId
             it[Keys.TEMPLATE_BADGE_SEEN] = true
         }
+        AppAnalytics.log("template_selected", "template_id" to templateId)
     }
 
     suspend fun markTemplateBadgeSeen() {

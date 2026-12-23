@@ -15,6 +15,8 @@ import com.example.gpsmapcamera.data.model.StampTemplateConfig
 import com.example.gpsmapcamera.data.model.TemplateStyleType
 import java.text.SimpleDateFormat
 import java.util.Date
+import com.example.gpsmapcamera.ui.localization.AppLanguage
+import com.example.gpsmapcamera.ui.localization.stampText
 import java.util.Locale
 
 /** Everything needed to draw one stamp, captured at a single moment. */
@@ -105,9 +107,16 @@ fun stampPictures(template: StampTemplateConfig, location: LocationData): StampP
     }
 }
 
+/** "Lat … Long …" with both words in the app language. */
+private fun localizedCoordinates(location: LocationData, template: StampTemplateConfig): String {
+    val text = location.formattedCoordinates(template.coordinateFormat)
+    if (!location.hasCoordinates) return stampText(text)
+    return text.replaceFirst("Lat ", stampText("Lat") + " ").replaceFirst(" Long ", " " + stampText("Long") + " ")
+}
+
 /** Coloured tag of reporting-style templates, e.g. "Check In"; null for all others. */
 val StampTemplateConfig.statusTag: String?
-    get() = statusLabel.takeIf { styleType == TemplateStyleType.REPORTING && it.isNotBlank() }
+    get() = statusLabel.takeIf { styleType == TemplateStyleType.REPORTING && it.isNotBlank() }?.let { stampText(it) }
 
 enum class StampRowStyle { COMPANY, TITLE, BODY, NUMBER, META, PROJECT, PROGRESS }
 
@@ -144,63 +153,64 @@ fun buildStampRows(
 ): List<StampRow> = buildList {
     fun row(text: String, style: StampRowStyle = StampRowStyle.BODY, singleLine: Boolean = true) =
         add(StampRow(text, style, singleLine))
+    fun st(text: String) = stampText(text)
 
     // Construction Site Progress template: its Project Details come first. Empty fields are left out.
     if (template.templateId == CONSTRUCTION_PROGRESS_TEMPLATE_ID && branding.progress.hasAnyDetail) {
         val progress = branding.progress
         if (progress.projectName.isNotBlank()) row(progress.projectName.trim(), StampRowStyle.PROJECT)
         val work = listOf(progress.workType, progress.floorArea).map { it.trim() }.filter { it.isNotBlank() }
-        if (work.isNotEmpty()) row(work.joinToString(" · "))
-        row("Progress: ${progress.progressPercent}% | ${progress.workStatus.label}", StampRowStyle.PROGRESS)
+        if (work.isNotEmpty()) row(work.joinToString(" · ") { st(it) })
+        row("${st("Progress")}: ${progress.progressPercent}% | ${st(progress.workStatus.label)}", StampRowStyle.PROGRESS)
     }
     // Site Inspection & Defect template.
     if (template.templateId == SITE_INSPECTION_DEFECT_TEMPLATE_ID && branding.inspection.hasAnyDetail) {
         val inspection = branding.inspection
-        row("SITE INSPECTION REPORT", StampRowStyle.PROJECT)
+        row(st("SITE INSPECTION REPORT"), StampRowStyle.PROJECT)
         val site = listOf(inspection.siteName, inspection.floorArea).map { it.trim() }.filter { it.isNotBlank() }
         if (site.isNotEmpty()) row(site.joinToString(" · "))
-        if (inspection.inspectionType.isNotBlank()) row(inspection.inspectionType.trim())
-        inspection.result?.let { add(StampRow("Result: ${it.label}", StampRowStyle.META, badgeColor = it.colorHex)) }
-        val issue = inspection.defectType.trim().takeIf { it.isNotBlank() }?.let { "Issue: $it" }
+        if (inspection.inspectionType.isNotBlank()) row(st(inspection.inspectionType.trim()))
+        inspection.result?.let { add(StampRow("${st("Result")}: ${st(it.label)}", StampRowStyle.META, badgeColor = it.colorHex)) }
+        val issue = inspection.defectType.trim().takeIf { it.isNotBlank() }?.let { "${st("Issue")}: ${st(it)}" }
         val priority = inspection.priority
-        val issueLine = listOfNotNull(issue, priority?.let { "Priority: ${it.label}" }).joinToString("  |  ")
+        val issueLine = listOfNotNull(issue, priority?.let { "${st("Priority")}: ${st(it.label)}" }).joinToString("  |  ")
         if (issueLine.isNotBlank()) {
-            add(StampRow(issueLine, StampRowStyle.BODY, highlight = priority?.label, highlightColor = priority?.colorHex))
+            add(StampRow(issueLine, StampRowStyle.BODY, highlight = priority?.label?.let { st(it) }, highlightColor = priority?.colorHex))
         }
-        if (inspection.inspectorName.isNotBlank()) row("Inspector: ${inspection.inspectorName.trim()}")
+        if (inspection.inspectorName.isNotBlank()) row("${st("Inspector")}: ${inspection.inspectorName.trim()}")
     }
     // Field Work & Job Completion template.
     if (template.templateId == FIELD_WORK_JOB_TEMPLATE_ID && branding.fieldWork.hasAnyDetail) {
         val job = branding.fieldWork
-        row("FIELD WORK REPORT", StampRowStyle.PROJECT)
-        if (job.customerName.isNotBlank()) row("Customer: ${job.customerName.trim()}")
-        if (job.serviceType.isNotBlank()) row("Service: ${job.serviceType.trim()}")
+        row(st("FIELD WORK REPORT"), StampRowStyle.PROJECT)
+        if (job.customerName.isNotBlank()) row("${st("Customer")}: ${job.customerName.trim()}")
+        if (job.serviceType.isNotBlank()) row("${st("Service")}: ${st(job.serviceType.trim())}")
         val reference = listOfNotNull(
-            job.jobId.trim().takeIf { it.isNotBlank() }?.let { "Job ID: $it" },
-            job.technicianName.trim().takeIf { it.isNotBlank() }?.let { "Technician: $it" }
+            job.jobId.trim().takeIf { it.isNotBlank() }?.let { "${st("Job ID")}: $it" },
+            job.technicianName.trim().takeIf { it.isNotBlank() }?.let { "${st("Technician")}: $it" }
         )
         if (reference.isNotEmpty()) row(reference.joinToString(" · "))
         job.status?.let {
-            add(StampRow("Status: ${it.label}", StampRowStyle.BODY, highlight = it.label, highlightColor = it.colorHex))
+            add(StampRow("${st("Status")}: ${st(it.label)}", StampRowStyle.BODY, highlight = st(it.label), highlightColor = it.colorHex))
         }
-        if (job.workNotes.isNotBlank()) row("Notes: ${job.workNotes.trim()}", singleLine = false)
+        if (job.workNotes.isNotBlank()) row("${st("Notes")}: ${job.workNotes.trim()}", singleLine = false)
     }
     // Material Delivery Proof template.
     if (template.templateId == MATERIAL_DELIVERY_PROOF_TEMPLATE_ID && branding.delivery.hasAnyDetail) {
         val delivery = branding.delivery
-        row("MATERIAL DELIVERY PROOF", StampRowStyle.PROJECT)
-        if (delivery.projectName.isNotBlank()) row("Project: ${delivery.projectName.trim()}")
-        if (delivery.materialType.isNotBlank()) row("Material: ${delivery.materialType.trim()}")
-        val amount = listOf(delivery.quantity, delivery.unit).map { it.trim() }.filter { it.isNotBlank() }.joinToString(" ")
-        if (amount.isNotBlank()) add(StampRow("Quantity: $amount", StampRowStyle.BODY, highlight = amount))
+        row(st("MATERIAL DELIVERY PROOF"), StampRowStyle.PROJECT)
+        if (delivery.projectName.isNotBlank()) row("${st("Project")}: ${delivery.projectName.trim()}")
+        if (delivery.materialType.isNotBlank()) row("${st("Material")}: ${st(delivery.materialType.trim())}")
+        val amount = listOf(delivery.quantity, st(delivery.unit.trim())).map { it.trim() }.filter { it.isNotBlank() }.joinToString(" ")
+        if (amount.isNotBlank()) add(StampRow("${st("Quantity")}: $amount", StampRowStyle.BODY, highlight = amount))
         val sources = listOfNotNull(
-            delivery.supplierName.trim().takeIf { it.isNotBlank() }?.let { "Supplier: $it" },
-            delivery.vehicleNumber.trim().takeIf { it.isNotBlank() }?.let { "Vehicle: $it" }
+            delivery.supplierName.trim().takeIf { it.isNotBlank() }?.let { "${st("Supplier")}: $it" },
+            delivery.vehicleNumber.trim().takeIf { it.isNotBlank() }?.let { "${st("Vehicle")}: $it" }
         )
         if (sources.isNotEmpty()) row(sources.joinToString(" · "))
-        if (delivery.invoiceNumber.isNotBlank()) row("Invoice / DN: ${delivery.invoiceNumber.trim()}")
+        if (delivery.invoiceNumber.isNotBlank()) row("${st("Invoice / DN")}: ${delivery.invoiceNumber.trim()}")
         delivery.status?.let {
-            add(StampRow("Status: ${it.label}", StampRowStyle.BODY, highlight = it.label, highlightColor = it.colorHex))
+            add(StampRow("${st("Status")}: ${st(it.label)}", StampRowStyle.BODY, highlight = st(it.label), highlightColor = it.colorHex))
         }
     }
     if (template.showCompanyName && branding.companyName.isNotBlank()) {
@@ -208,29 +218,29 @@ fun buildStampRows(
     }
     if (template.showShortAddress) {
         val flag = if (template.showCountryFlag) " ${location.flagEmoji}" else ""
-        row(location.headerTitle + flag, StampRowStyle.TITLE)
+        row(st(location.headerTitle) + flag, StampRowStyle.TITLE)
     }
     if (template.showFullAddress && location.fullAddress.isNotBlank()) {
         row(location.fullAddress, singleLine = false)
     }
-    if (template.showLatLong) row(location.formattedCoordinates(template.coordinateFormat))
+    if (template.showLatLong) row(localizedCoordinates(location, template))
     if (template.showPlusCode && location.hasCoordinates) {
-        row("Plus Code : ${PlusCodeUtil.encode(location.latitude, location.longitude)}")
+        row("${st("Plus Code")} : ${PlusCodeUtil.encode(location.latitude, location.longitude)}")
     }
     if (template.showDateTime && !template.usesLargeClock) {
         row(StampRenderer.formatStampDate(timestampMs, template.dateTimePattern, template.showTimeZone))
     }
-    if (template.showProjectName && branding.projectName.isNotBlank()) row("Project : ${branding.projectName}")
-    if (template.showSiteNotes && branding.siteNotes.isNotBlank()) row("Site Notes : ${branding.siteNotes}")
-    if (template.showNote && note.isNotBlank()) row("Note : $note")
-    if (template.showPersonName && template.personName.isNotBlank()) row("Name : ${template.personName}")
-    if (template.showContactNumber && template.contactNumber.isNotBlank()) row("Contact : ${template.contactNumber}")
-    if (template.showNumbering) row("No : ${template.sequenceNumber}", StampRowStyle.NUMBER)
+    if (template.showProjectName && branding.projectName.isNotBlank()) row("${st("Project")} : ${branding.projectName}")
+    if (template.showSiteNotes && branding.siteNotes.isNotBlank()) row("${st("Site Notes")} : ${branding.siteNotes}")
+    if (template.showNote && note.isNotBlank()) row("${st("Note")} : ${st(note)}")
+    if (template.showPersonName && template.personName.isNotBlank()) row("${st("Name")} : ${template.personName}")
+    if (template.showContactNumber && template.contactNumber.isNotBlank()) row("${st("Contact")} : ${template.contactNumber}")
+    if (template.showNumbering) row("${st("No")} : ${template.sequenceNumber}", StampRowStyle.NUMBER)
     if (template.showAzimuthBearing) {
-        row(String.format(Locale.US, "Azimuth/Bearing : %.2f°", sensors.azimuthDegrees))
+        row(st("Azimuth/Bearing") + String.format(Locale.US, " : %.2f°", sensors.azimuthDegrees))
     }
     val isCompassLayout = template.styleType == TemplateStyleType.NAVIGATION_COMPASS
-    if (template.showOrientationLabel && !(isCompassLayout && template.showCompass)) row(sensors.orientationLabel)
+    if (template.showOrientationLabel && !(isCompassLayout && template.showCompass)) row(st(sensors.orientationLabel))
 
     // The app has no weather, air quality or microphone level source, so those show "-" instead of
     // printing a made-up zero on a proof photo.
@@ -253,7 +263,7 @@ fun buildStampRows(
 
 /** Time, date and weekday of the large clock. */
 fun stampClockTexts(timestampMs: Long): Triple<String, String, String> {
-    val locale = Locale.getDefault()
+    val locale = AppLanguage.dateLocale
     val moment = Date(timestampMs)
     return Triple(
         SimpleDateFormat("hh:mm a", locale).format(moment).uppercase(locale),
